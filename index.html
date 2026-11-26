@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0">
+<title>相約奧捷</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F2A1F">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="相約奧捷">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Noto+Serif+TC:wght@700;900&family=Playfair+Display:ital,wght@0,700;1,500&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet-routing-machine/3.2.12/leaflet-routing-machine.css" />
+<link rel="stylesheet" href="journal.css">
+<style>
+:root{
+  --ink:#2A2522;
+  --ink-soft:#5E554D;
+  --paper:#FBF6EC;
+  --paper-deep:#F1E7D3;
+  --panel:#FFFDF8;
+  --red:#A8202F;
+  --red-dark:#7E1A26;
+  --gold:#C9A24A;
+  --gold-light:#E7C163;
+  --pine:#1D4A2E;
+  --pine-deep:#0F2A1F;
+  --jade:#2F6B45;
+  --blue:#2E5E86;
+  --snow:#F7FAFC;
+  --line:#E6D8BC;
+  --shadow: 0 10px 30px rgba(20,40,30,.16);
+  --radius: 18px;
+  --serif: "Noto Serif TC","Songti TC","PMingLiU",serif;
+  --script: "Great Vibes","Snell Roundhand",cursive;
+  font-size: 20px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  font-family: "PingFang TC","Microsoft JhengHei","Heiti TC","Noto Sans TC",sans-serif;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(201,162,74,.08) 0 2px, transparent 3px) 0 0/46px 46px,
+    var(--paper);
+  color: var(--ink);
+  line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+}
+img{max-width:100%;display:block;}
+button{font-family:inherit;}
+
+/* ---------- 聖誕燈串 ---------- */
+.garland{
+  position:relative; height:34px; overflow:hidden;
+  background: var(--pine-deep);
+}
+.garland::before{
+  content:""; position:absolute; left:-10px; right:-10px; top:-14px; height:30px;
+  border-bottom:2px solid #3B2A1E; border-radius:0 0 50% 50% / 0 0 100% 100%;
+  background: repeating-radial-gradient(circle at 50% -60%, transparent 0 22px, transparent 22px);
+}
+.garland .bulbs{ position:absolute; inset:0; display:flex; justify-content:space-around; align-items:flex-start; padding:0 6px;}
+.garland .bulb{
+  width:11px; height:17px; margin-top:9px; border-radius:50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: var(--c); box-shadow: 0 0 10px 2px var(--c);
+  position:relative; animation: twinkle 2.4s ease-in-out infinite; animation-delay: var(--d);
+}
+.garland .bulb::before{ content:""; position:absolute; top:-5px; left:2px; width:7px; height:6px; background:#4A3A2A; border-radius:2px; }
+.garland .bulb:nth-child(odd){ margin-top:13px; }
+@keyframes twinkle{ 0%,100%{opacity:1; filter:brightness(1.1);} 50%{opacity:.45; filter:brightness(.7);} }
+
+/* ---------- HERO ---------- */
+header.hero{
+  position:relative;
+  padding: 40px 20px 34px;
+  background:
+    radial-gradient(900px 380px at 50% 120%, rgba(201,162,74,.28), transparent 60%),
+    radial-gradient(700px 300px at 85% -20%, rgba(168,32,47,.35), transparent 60%),
+    linear-gradient(170deg, #12352A 0%, var(--pine-deep) 55%, #091C14 100%);
+  color:#FBF3DF;
+  text-align:center;
+  overflow:hidden;
+}
+#snow{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
+.hero > *:not(canvas){ position:relative; z-index:1; }
+.hero-eyebrow{ font-family:var(--script); font-size:2.1rem; color:var(--gold-light); line-height:1; margin-bottom:6px; }
+.hero h1{
+  font-family: var(--serif);
+  font-size: 3rem; margin:0 0 4px; font-weight:900; letter-spacing:.12em;
+  text-shadow: 0 3px 0 rgba(0,0,0,.3), 0 0 30px rgba(231,193,99,.25);
+}
+.hero h1 .star{ color:var(--gold-light); font-size:.6em; vertical-align:.35em; margin:0 .25em; }
+.hero p.subtitle{ font-size:1.15rem; margin:0; opacity:.95; letter-spacing:.08em; }
+.hero .tag-row{ margin-top:20px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+.hero .tag{
+  background:rgba(255,255,255,.1); border:2px solid rgba(231,193,99,.7);
+  border-radius:999px; padding:7px 18px; font-size:.92rem; color:#FBF3DF;
+}
+.countdown{
+  display:inline-flex; align-items:center; gap:10px; margin-top:20px;
+  background: linear-gradient(160deg, var(--red), var(--red-dark));
+  border:2px solid var(--gold-light); border-radius:16px; padding:10px 20px;
+  font-weight:800; font-size:1.05rem; box-shadow:0 8px 22px rgba(0,0,0,.35);
+}
+.countdown b{ font-family:"Playfair Display",serif; font-size:1.7rem; color:var(--gold-light); }
+.hero-links{ margin-top:18px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+.hero-links button{
+  border:2px solid var(--gold); background:linear-gradient(160deg,var(--gold-light),var(--gold));
+  color:#3A0D12; font-weight:800; font-size:.95rem; border-radius:24px; padding:9px 18px; cursor:pointer;
+  box-shadow:0 4px 14px rgba(0,0,0,.35);
+}
+.hero-links button.ghost{ background:rgba(255,255,255,.08); color:#FBF3DF; border-color:rgba(231,193,99,.7); }
+
+/* ---------- ADVENT DAY NAV ---------- */
+nav.day-nav{
+  position:sticky; top:0; z-index:50;
+  background: linear-gradient(180deg, #F4EAD5, var(--paper-deep));
+  border-bottom:4px solid var(--gold);
+  padding:12px 10px;
+  display:flex; gap:10px; overflow-x:auto;
+  box-shadow: var(--shadow);
+}
+nav.day-nav::-webkit-scrollbar{height:8px;}
+.day-btn{
+  flex: 0 0 auto; position:relative;
+  border:3px solid var(--line); background: var(--panel); color: var(--ink);
+  border-radius: 12px; padding: 8px 14px 9px;
+  min-width:104px; cursor:pointer; text-align:center;
+  transition: transform .15s ease, box-shadow .15s ease;
+  background-image: linear-gradient(135deg, transparent 0 calc(100% - 22px), var(--day-color) calc(100% - 22px));
+}
+.day-btn .d{ display:block; font-family:"Playfair Display",serif; font-size:1.55rem; font-weight:700; line-height:1.05; color:var(--day-color); }
+.day-btn .d sup{ font-size:.5em; font-style:italic; font-weight:500; margin-left:2px; color:var(--ink-soft); }
+.day-btn .l{ display:block; font-size:.78rem; font-weight:800; letter-spacing:.06em; }
+.day-btn small{display:block; font-weight:500; font-size:.74rem; color:var(--ink-soft); margin-top:1px; white-space:nowrap;}
+.day-btn:hover{ transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,.12);}
+.day-btn.active{
+  background: var(--day-color); color:#fff; border-color: var(--gold);
+  box-shadow: 0 8px 18px rgba(0,0,0,.22), inset 0 0 0 2px rgba(255,255,255,.25);
+}
+.day-btn.active .d, .day-btn.active .d sup, .day-btn.active small{ color:#fff; }
+.day-btn.today::after{
+  content:"TODAY"; position:absolute; top:-9px; left:50%; transform:translateX(-50%);
+  background:var(--red); color:#fff; font-size:.6rem; font-weight:800; padding:1px 7px; border-radius:8px; letter-spacing:.1em;
+}
+
+/* ---------- MAIN LAYOUT ---------- */
+main{ max-width:1180px; margin:0 auto; padding: 22px 16px 70px;}
+.day-heading{ display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin: 6px 0 18px; }
+.day-heading h2{
+  font-family:var(--serif);
+  font-size:1.75rem; margin:0; color:var(--red-dark);
+  border-left: 10px solid var(--day-color, var(--red));
+  padding-left:14px; line-height:1.35;
+}
+.day-heading .hotel-chip{
+  background:var(--panel); border:2px solid var(--line); border-radius:14px;
+  padding:10px 16px; font-size:1rem; display:flex; align-items:center; gap:10px; box-shadow: var(--shadow);
+}
+.day-heading .hotel-chip b{color:var(--pine);}
+.day-intro{
+  background: var(--panel); border:2px solid var(--line); border-radius:var(--radius);
+  padding:14px 18px; margin:-4px 0 18px; color:var(--ink-soft); font-size:1rem;
+  border-left:8px solid var(--gold);
+}
+.day-intro b{ color:var(--ink); }
+
+#map{
+  width:100%; height: 460px;
+  border-radius: var(--radius);
+  border: 5px solid var(--panel);
+  box-shadow: var(--shadow);
+  outline: 3px solid var(--day-color, var(--gold));
+}
+.map-hint{ text-align:center; color:var(--ink-soft); font-size:.95rem; margin:10px 0 8px; }
+.legend{ display:flex; gap:18px; flex-wrap:wrap; justify-content:center; margin: 6px 0 26px; font-size:.95rem; color:var(--ink-soft); }
+.legend span{display:inline-flex; align-items:center; gap:6px;}
+.legend .dot{width:16px;height:16px;border-radius:50%; display:inline-block; border:2px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.2);}
+
+.section-title{
+  font-family:var(--serif);
+  font-size:1.45rem; color:var(--red-dark); margin: 34px 0 14px;
+  display:flex; align-items:center; gap:10px;
+}
+.section-title .bead{
+  width:16px;height:16px;border-radius:50%;
+  background: radial-gradient(circle at 35% 35%, #fff 0 2px, var(--red) 3px);
+  box-shadow: 0 0 0 2px var(--gold-light);
+}
+.section-title .en{ font-family:var(--script); font-size:1.5rem; color:var(--gold); font-weight:400; }
+
+/* ---------- CARDS ---------- */
+.grid{ display:grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); gap:16px; }
+.card{
+  background: var(--panel); border-radius: var(--radius); border:2px solid var(--line);
+  box-shadow: var(--shadow); padding: 18px 20px; cursor:pointer;
+  transition: transform .15s ease, box-shadow .15s ease; position:relative;
+}
+.card:hover{ transform: translateY(-3px); box-shadow:0 14px 30px rgba(20,40,30,.22);}
+.card .kicker{
+  font-size:.78rem; font-weight:700; letter-spacing:.12em; color:#fff;
+  background: var(--day-color, var(--red));
+  display:inline-block; padding:4px 12px; border-radius:999px; margin:0 4px 10px 0;
+}
+.card h3{ margin:0 0 8px; font-size:1.28rem; color:var(--ink); font-family:var(--serif);}
+.card h3 .de{ display:block; font-family:"Playfair Display",serif; font-style:italic; font-weight:500; font-size:.82rem; color:var(--ink-soft); margin-top:2px;}
+.card p{ margin:0; color:var(--ink-soft); font-size:1rem; }
+.card .num{
+  position:absolute; top:14px; right:16px; width:36px; height:36px; border-radius:50%;
+  background: radial-gradient(circle at 35% 30%, var(--gold-light), var(--gold) 70%);
+  color:#3A0D12; font-weight:900; display:flex; align-items:center; justify-content:center; font-size:1.1rem;
+  box-shadow:0 2px 6px rgba(0,0,0,.25);
+}
+.card.meal{border-left:8px solid var(--jade);}
+.card.hotel{border-left:8px solid var(--blue);}
+.card.stop{border-left:8px solid var(--day-color, var(--red));}
+.card-photo{ width:100%; height:160px; object-fit:cover; border-radius:12px; margin-bottom:12px; border:2px solid var(--line);}
+.card-photo-placeholder{
+  width:100%; height:160px; border-radius:12px; margin-bottom:12px;
+  display:flex; align-items:center; justify-content:center; font-size:2.8rem;
+  background: linear-gradient(135deg, var(--day-color, var(--red)), var(--pine));
+  border:2px solid var(--line);
+}
+.breakfast-note{
+  margin-top:14px; padding:12px 16px; background:var(--paper-deep);
+  border-radius:12px; border:2px dashed var(--line); font-size:1rem; color:var(--ink-soft);
+}
+.breakfast-note b{color:var(--ink);}
+
+/* 聖誕市集卡 */
+.xmas-grid{ display:grid; grid-template-columns: repeat(auto-fit, minmax(280px,1fr)); gap:16px; }
+.xcard{
+  position:relative; border-radius:var(--radius); overflow:hidden; cursor:pointer;
+  background: linear-gradient(165deg, #183E2E, var(--pine-deep));
+  color:#FBF3DF; border:3px solid var(--gold); box-shadow: var(--shadow);
+  transition: transform .15s ease;
+}
+.xcard:hover{ transform:translateY(-3px); }
+.xcard img{ width:100%; height:170px; object-fit:cover; display:block; border-bottom:3px solid var(--gold); }
+.xcard .xb{ padding:14px 18px 18px; }
+.xcard .xk{ display:inline-block; font-size:.76rem; font-weight:800; letter-spacing:.12em; padding:3px 10px; border-radius:999px; background:var(--red); color:#fff; margin-bottom:8px; }
+.xcard.tip .xk{ background:var(--gold); color:#3A0D12; }
+.xcard h3{ margin:0 0 6px; font-family:var(--serif); font-size:1.22rem; color:#fff; }
+.xcard p{ margin:0; font-size:.98rem; color:#E8E0CC; }
+.xcard .when{ margin-top:8px; font-size:.88rem; color:var(--gold-light); font-weight:700; }
+.xcard::after{
+  content:"❄"; position:absolute; right:12px; top:8px; font-size:1.4rem; color:rgba(255,255,255,.7);
+  text-shadow:0 1px 4px rgba(0,0,0,.4);
+}
+
+/* ---------- MODAL ---------- */
+.modal-overlay{
+  position:fixed; inset:0; background:rgba(8,22,16,.62);
+  display:none; align-items:flex-start; justify-content:center;
+  z-index:999; padding: 20px; overflow-y:auto;
+}
+.modal-overlay.show{display:flex;}
+.modal{
+  background: var(--panel); max-width: 760px; width:100%; border-radius: 22px; margin-top: 30px;
+  box-shadow: 0 30px 60px rgba(0,0,0,.4); overflow:hidden; border: 4px solid var(--gold);
+}
+.modal-img{width:100%; max-height:340px; object-fit:cover; display:block;}
+.modal-body{padding: 26px 28px 30px;}
+.modal-body h2{ font-family:var(--serif); font-size:1.75rem; color:var(--red-dark); margin:0 0 6px;}
+.modal-body .loc{ color:var(--ink-soft); font-size:1rem; margin-bottom:16px; }
+.modal-body p{font-size:1.1rem; margin: 0 0 14px; color:var(--ink);}
+.modal-body ul{ margin:0 0 14px; padding-left:1.3em; font-size:1.05rem; }
+.modal-body li{ margin-bottom:6px; }
+.modal-close{
+  position:sticky; top:0; float:right; background: var(--red); color:#fff; border:none;
+  width:44px; height:44px; border-radius:50%; font-size:1.4rem; cursor:pointer; margin:14px;
+  box-shadow:0 4px 10px rgba(0,0,0,.3);
+}
+.modal-tags{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;}
+.modal-tags span{ background: var(--paper-deep); border:1px solid var(--line); border-radius:999px; padding:4px 12px; font-size:.9rem; color:var(--ink-soft); }
+
+/* ---------- 行前錦囊 ---------- */
+.guide{ display:none; }
+.guide.show{ display:block; }
+.guide-head{
+  text-align:center; padding: 28px 16px 18px; color:#FBF3DF; border-radius:22px 22px 0 0;
+  background: radial-gradient(700px 240px at 50% -30%, rgba(201,162,74,.35), transparent 65%), var(--red-dark);
+}
+.guide-head h2{ font-family:var(--serif); font-size:2rem; margin:0 0 4px; }
+.guide-head .en{ font-family:var(--script); font-size:1.7rem; color:var(--gold-light); }
+.guide-head button{ margin-top:12px; background:transparent; border:2px solid var(--gold-light); color:#FBF3DF; border-radius:12px; padding:9px 18px; font-size:1rem; cursor:pointer; }
+.guide-body{ background:var(--paper-deep); border-radius:0 0 22px 22px; padding:22px 16px 34px; }
+.gblock{ background:var(--panel); border:2px solid var(--line); border-radius:var(--radius); padding:18px 20px; margin-bottom:18px; box-shadow:var(--shadow); }
+.gblock h3{ font-family:var(--serif); color:var(--pine); margin:0 0 10px; font-size:1.3rem; }
+.gblock ul{ margin:0; padding-left:1.2em; }
+.gblock li{ margin-bottom:6px; }
+.gblock table{ width:100%; border-collapse:collapse; font-size:.95rem; }
+.gblock th, .gblock td{ border-bottom:1px solid var(--line); padding:8px 6px; text-align:left; vertical-align:top; }
+.gblock th{ color:var(--red-dark); font-size:.88rem; white-space:nowrap; }
+.gblock .route-img{ border-radius:12px; border:2px solid var(--line); cursor:zoom-in; }
+.phrases{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; }
+.phrase{ background:var(--paper); border-radius:12px; padding:10px 14px; border:1px dashed var(--gold); }
+.phrase b{ display:block; color:var(--red-dark); font-family:"Playfair Display",serif; font-size:1.05rem; }
+.phrase span{ font-size:.9rem; color:var(--ink-soft); }
+.gcols{ display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:18px; }
+.gcols .gblock{ margin-bottom:0; }
+
+footer{ text-align:center; padding: 0 0 30px; color:var(--ink-soft); font-size:.95rem; }
+footer .msg{ font-family:var(--script); font-size:2rem; color:var(--red); margin:18px 0 4px; }
+
+@media (max-width:640px){
+  :root{font-size:18px;}
+  .hero h1{font-size:2.3rem;}
+  .hero-eyebrow{font-size:1.7rem;}
+  #map{height:360px;}
+  nav.day-nav{ position:static; }
+  .day-btn{ min-width:92px; padding:7px 10px; }
+  .day-heading h2{ font-size:1.4rem; }
+  .modal-body{ padding:20px 18px 24px; }
+}
+@media (prefers-reduced-motion: reduce){
+  .garland .bulb{ animation:none; }
+}
+</style>
+</head>
+<body>
+
+<div class="garland"><div class="bulbs" id="bulbsTop"></div></div>
+<header class="hero">
+  <canvas id="snow"></canvas>
+  <div class="hero-eyebrow">Frohe Weihnachten · Veselé Vánoce</div>
+  <h1><span class="star">✦</span>相約奧捷<span class="star">✦</span></h1>
+  <p class="subtitle">直飛維也納．五星奧捷 10 日｜聖誕市集之旅</p>
+  <div class="tag-row">
+    <span class="tag">🎄 2026.12.16 – 12.25</span>
+    <span class="tag">🇨🇿 布拉格・CK 小鎮</span>
+    <span class="tag">🇦🇹 薩爾茲堡・哈修塔特・維也納</span>
+  </div>
+  <div class="countdown" id="countdown"></div>
+  <div class="hero-links">
+    <button id="guideBtn" type="button">🎁 行前錦囊</button>
+    <button class="ghost" id="routeBtn" type="button">🗺️ 十日路線總覽</button>
+  </div>
+</header>
+<div class="garland"><div class="bulbs" id="bulbsBottom"></div></div>
+
+<nav class="day-nav" id="dayNav"></nav>
+
+<main>
+  <!-- ============ 行前錦囊 ============ -->
+  <section class="guide" id="guideView">
+    <div class="guide-head">
+      <div class="en">Before we go</div>
+      <h2>🎁 行前錦囊</h2>
+      <div>集合、行李、貨幣、小費、天氣與聖誕節須知</div>
+      <button id="guideBack" type="button">⬅ 回到每日行程</button>
+    </div>
+    <div class="guide-body" id="guideBody"></div>
+  </section>
+
+  <div id="dayView">
+    <div class="day-heading">
+      <h2 id="dayTitle">Day 1</h2>
+      <div class="hotel-chip" id="hotelChip"></div>
+    </div>
+    <div class="day-intro" id="dayIntro"></div>
+
+    <div id="map"></div>
+    <p class="map-hint">💡 點一下圖釘看大字介紹！虛線 ✈ 是飛機航段</p>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--blue)"></i>飯店</span>
+      <span><i class="dot" style="background:var(--jade)"></i>用餐地點</span>
+      <span><i class="dot" style="background:var(--red)"></i>遊覽景點</span>
+      <span><i class="dot" style="background:var(--gold)"></i>聖誕市集</span>
+    </div>
+
+    <div class="section-title"><span class="bead"></span>今日景點與路線</div>
+    <div class="grid" id="stopGrid"></div>
+
+    <div class="section-title"><span class="bead"></span>今日聖誕市集與節慶 <span class="en">Christmas</span></div>
+    <div class="xmas-grid" id="xmasGrid"></div>
+
+    <div class="section-title"><span class="bead"></span>今日三餐</div>
+    <div class="grid" id="mealGrid"></div>
+
+    <div class="section-title"><span class="bead"></span>今晚住宿</div>
+    <div class="grid" id="hotelGrid"></div>
+
+    <!-- 旅途相簿與見聞（journal.js） -->
+    <div id="journalMount"></div>
+  </div>
+</main>
+
+<footer>
+  <div class="garland" style="margin-bottom:6px"><div class="bulbs" id="bulbsFoot"></div></div>
+  <div class="msg">Merry Christmas & Happy Travels</div>
+  資料整理自旅行社說明會資料（2026/11/25 版）與公開資訊；聖誕市集日期以當年官方公告為準
+</footer>
+
+<!-- Detail Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <button class="modal-close" id="modalClose" aria-label="關閉">✕</button>
+    <img class="modal-img" id="modalImg" src="" alt="" style="display:none;">
+    <div class="modal-body">
+      <h2 id="modalTitle"></h2>
+      <div class="loc" id="modalLoc"></div>
+      <div class="modal-tags" id="modalTags"></div>
+      <div id="modalText"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-routing-machine/3.2.12/leaflet-routing-machine.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-polylinedecorator/1.6.0/leaflet.polylineDecorator.js"></script>
+<script>
+/* =========================================================
+   照片：出自旅行社說明會 PDF 的照片＋Wikimedia Commons 公共授權照片（已存在 images/）
+   ========================================================= */
+const IMG = {
+  routemap:"images/routemap.jpg", vysehrad:"images/vysehrad.jpg", oldtownsq:"images/oldtownsq.jpg",
+  stvitus:"images/stvitus.jpg", praguecastle:"images/praguecastle.jpg", goldenlane:"images/goldenlane.jpg", charles:"images/charlesbridge.jpg",
+  karlovy:"images/karlovy.jpg", marianske:"images/marianske.jpg", plzen:"images/plzen.jpg", krumlov:"images/krumlov.jpg",
+  koenigssee:"images/koenigssee.jpg", saltmine:"images/saltmine.jpg", mirabell:"images/mirabell.jpg", mozart:"images/mozart.jpg",
+  hallstatt:"images/hallstatt.jpg", hallstattWinter:"images/hallstatt_winter.jpg", parndorf:"images/parndorf.jpg",
+  schoenbrunn:"images/schoenbrunn.jpg", hundertwasser:"images/hundertwasser.jpg", stephansdom:"images/stephansdom.jpg",
+  hofburg:"images/hofburg.jpg", opera:"images/opera.jpg",
+  xmPrague:"images/xm_prague.jpg", xmKrumlov:"images/xm_krumlov.jpg", xmSalzburg:"images/xm_salzburg.jpg",
+  xmVienna:"images/xm_vienna.jpg", xmKarlsplatz:"images/xm_karlsplatz.jpg"
+};
+
+const TPE = {lat:25.0777, lng:121.2328};
+const VIE = {lat:48.1103, lng:16.5697};
+const H_PRAGUE = {name:"Ambassador Prague（五星）", note:"瓦茨拉夫廣場上｜☎ +420 224 193 111", lat:50.0834, lng:14.4253};
+const H_MORRIS = {name:"Golf Hotel Morris Mariánské Lázně", note:"瑪利安斯凱蘭澤高爾夫度假飯店｜☎ +420 778 400 369", lat:49.9640, lng:12.7420};
+const H_CK = {name:"Hotel Grand Český Krumlov", note:"就在 CK 小鎮舊城廣場上｜☎ +420 380 711 671", lat:48.8107, lng:14.3147};
+const H_SZG = {name:"Amadeo Hotel Schaffenrath Salzburg", note:"薩爾茲堡南郊｜☎ +43 662 639 000", lat:47.7820, lng:13.0690};
+const H_VIE = {name:"Senator Hotel Vienna", note:"維也納 17 區 Hernals｜☎ +43 1 48808", lat:48.2190, lng:16.3380};
+
+const DAYS = [
+{
+  id:1, label:"Day 1", short:"桃園 ✈ 維也納", date:16, color:"#A8202F",
+  title:"12/16（三）桃園 ✈ 維也納（夜宿機上）",
+  intro:"<b>今晚 20:35</b> 在桃園機場第一航廈・中華航空 <b>10 號團體櫃檯後方空地</b> 集合，與領隊張虔華小姐會合。搭 CI063 直飛維也納，飛行約 14 小時，睡一覺醒來就是歐洲的冬天！",
+  center:[25.0777,121.2328], zoom:11,
+  hotel:{name:"夜宿機上", note:"中華航空 CI063 長程夜航", lat:null, lng:null, skipBounds:true,
+    desc:"今晚在飛機上過夜。建議穿寬鬆好脫的衣服，帶頸枕、眼罩、保濕噴霧，上機後把手錶調成歐洲時間（比台灣慢 7 小時），比較快調時差。"},
+  breakfast:"今天三餐敬請自理，班機 23:35 起飛，建議在家或機場先吃一頓晚餐再出發。",
+  meals:[
+    {type:"晚餐", name:"機場或在家自理", lat:null,lng:null, desc:"起飛前在機場先吃點東西；上機後中華航空會提供機上餐點。"}
+  ],
+  stops:[
+    {name:"桃園國際機場 第一航廈（集合）", de:"Taoyuan Intl. Airport T1", lat:TPE.lat,lng:TPE.lng, stay:"20:35 集合",
+      desc:"集合地點：第一航廈 中華航空 10 號團體櫃檯後方空地。搭乘 CI063 23:35 起飛 → 維也納 隔天 06:50 抵達。經濟艙託運行李 2 件、每件 23 公斤（長寬高合計不超過 158 公分）；手提 1 件 7 公斤。行動電源、備用鋰電池、打火機一定要放隨身行李；指甲刀、自拍棒等尖銳物品放託運。護照效期要有 6 個月以上喔！"},
+    {name:"維也納國際機場（抵達）", de:"Flughafen Wien", lat:VIE.lat,lng:VIE.lng, fly:true, stay:"隔天 06:50 抵達",
+      desc:"表定 12/17 清晨 06:50 抵達維也納。下飛機後跟著領隊入境、領行李，直接搭車前往布拉格。"}
+  ],
+  xmas:[
+    {kind:"tip", title:"出發前的聖誕小功課", img:null,
+      desc:"這趟剛好走在「降臨期（Advent）」的最後一週，奧地利與捷克的城市廣場都有聖誕市集。帶個<b>零錢包</b>（市集常用現金）、<b>保暖手套</b>，以及一個空位放在行李箱——聖誕裝飾、薑餅、熱紅酒杯都是最可愛的伴手禮。",
+      when:"小提醒：歐洲 12 月下午 4 點就日落，天黑後的市集燈光最美"}
+  ]
+},
+{
+  id:2, label:"Day 2", short:"抵達・布拉格", date:17, color:"#1D5A3A",
+  start:{name:"維也納國際機場", lat:VIE.lat, lng:VIE.lng},
+  title:"12/17（四）維也納 → 布拉格・高堡區・舊城廣場・泰恩教堂",
+  intro:"清晨抵達維也納，搭車往北約 <b>310 公里</b>（約 4 小時）進入捷克。今晚起在布拉格五星 <b>Ambassador</b> 連住兩晚，飯店就在瓦茨拉夫廣場上，樓下就是聖誕市集！",
+  center:[50.08,14.42], zoom:13,
+  hotel:{...H_PRAGUE, desc:"連住兩晚（12/17–12/18），行李不用天天整理。飯店位於新城的瓦茨拉夫廣場（Wenceslas Square），步行就能到舊城廣場，晚上逛市集很方便。"},
+  breakfast:"早餐在機上享用簡餐，下飛機就直接出發，車上可以補眠。",
+  meals:[
+    {type:"午餐", name:"捷克烤鴨餐", lat:null,lng:null, desc:"捷克經典的烤鴨（pečená kachna），外皮烤得香脆，通常配上酸甜的紫高麗菜和兩種「麵包丸子」（knedlíky），是冬天最暖胃的一盤。"},
+    {type:"晚餐", name:"中式六菜一湯", lat:null,lng:null, desc:"第一天先吃熟悉的中式合菜，讓胃慢慢適應歐洲。"}
+  ],
+  stops:[
+    {name:"高堡區", de:"Vyšehrad", lat:50.0645,lng:14.4180, img:IMG.vysehrad, stay:"下車參觀",
+      desc:"位於布拉格新城南方的高堡區，全名維謝赫拉德城堡，因為地勢較高，是俯瞰伏爾塔瓦河和布拉格紅屋頂的絕佳眺望點。傳說這裡是布拉格最早的發源地，雙塔的聖彼得聖保羅教堂旁還有捷克名人墓園，音樂家史麥塔納、德弗札克都長眠於此。"},
+    {name:"舊城廣場・天文鐘", de:"Staroměstské náměstí", lat:50.0870,lng:14.4208, img:IMG.oldtownsq, stay:"下車參觀",
+      desc:"布拉格最熱鬧的廣場，舊市政廳塔上的天文鐘已經運轉超過 600 年。整點時鐘上的小窗會打開，十二使徒人偶依序出場，旁邊的骷髏敲鐘——記得提早幾分鐘卡位！12 月這裡是全布拉格最有名的聖誕市集，巨大聖誕樹就立在廣場中央。"},
+    {name:"泰恩教堂", de:"Kostel Matky Boží před Týnem", lat:50.0878,lng:14.4227, stay:"下車參觀",
+      desc:"舊城廣場上那對尖尖的哥德式雙塔就是泰恩教堂，14 世紀起使用至今，中文直譯是「泰恩面前的聖母瑪利亞教堂」。夜晚打上燈光，和聖誕樹一起入鏡，是布拉格最經典的聖誕明信片畫面。"}
+  ],
+  xmas:[
+    {kind:"market", title:"舊城廣場聖誕市集", de:"Vánoční trhy na Staroměstském náměstí", img:IMG.xmPrague, lat:50.0875,lng:14.4213,
+      desc:"布拉格最大、最漂亮的聖誕市集。廣場中央的大聖誕樹天黑後點燈，四周木屋賣手工木偶、玻璃吊飾和蜂蜜酒。必嚐：<b>熱紅酒 svařák</b>、烤得香噴噴的<b>布拉格火腿 Pražská šunka</b>、捲成圈的<b>肉桂捲 trdelník</b>。",
+      when:"建議時段：晚餐後 18:00 以後，燈光最美（市集通常從 11 月底開到隔年 1 月初）"},
+    {kind:"market", title:"瓦茨拉夫廣場聖誕市集", de:"Václavské náměstí", img:null, lat:50.0818,lng:14.4268,
+      desc:"就在飯店門口！這條林蔭大道的下半段也有聖誕木屋，賣香腸、烤栗子和熱飲，晚上回飯店前可以順路逛逛、買杯熱飲暖手。",
+      when:"走路 1 分鐘，適合睡前散步"}
+  ]
+},
+{
+  id:3, label:"Day 3", short:"布拉格城堡・遊船", date:18, color:"#A9792B",
+  start:{name:H_PRAGUE.name, lat:H_PRAGUE.lat, lng:H_PRAGUE.lng},
+  title:"12/18（五）布拉格城堡・聖維特教堂・黃金小巷・查理大橋・遊船午宴",
+  intro:"今天是布拉格的精華日：上午登上 <b>千年布拉格城堡</b>（含門票），中午在 <b>伏爾塔瓦河遊船</b> 上一邊吃午餐一邊看兩岸風光，最後走過查理大橋回到舊城。",
+  center:[50.088,14.41], zoom:14,
+  hotel:{...H_PRAGUE, desc:"連住第二晚，明天換飯店，睡前記得先整理行李。"},
+  breakfast:"在飯店享用早餐。今天上坡、石板路都多，穿好走的防滑鞋。",
+  meals:[
+    {type:"午餐", name:"伏爾塔瓦河遊船午宴", lat:50.0906,lng:14.4176, desc:"搭上遊船，沿著伏爾塔瓦河欣賞查理大橋、布拉格城堡與兩岸的紅屋頂，一邊享用午宴。冬天船艙有暖氣，窗外就是一整幅布拉格冬景。"},
+    {type:"晚餐", name:"中式六菜一湯", lat:null,lng:null, desc:"熱騰騰的中式合菜，吃完再去逛市集。"}
+  ],
+  stops:[
+    {name:"布拉格城堡", de:"Pražský hrad", lat:50.0905,lng:14.3990, img:IMG.praguecastle, stay:"含門票入內",
+      desc:"捷克首都最顯著的地標，擁有超過 1000 年歷史，佔地約 7 萬平方公尺，是金氏世界紀錄上最大的古城堡建築群，現在也是捷克總統府所在地。整點可以看衛兵交接。"},
+    {name:"聖維特大教堂", de:"Katedrála sv. Víta", lat:50.0909,lng:14.4005, img:IMG.stvitus, stay:"下車參觀",
+      desc:"城堡裡最壯觀的哥德式大教堂，由法國建築師 Matthias of Arras 設計，花了將近 600 年才完工。別錯過慕夏（Alfons Mucha）設計的彩繪玻璃窗，冬天陽光斜射進來時特別夢幻。"},
+    {name:"黃金小巷", de:"Zlatá ulička", lat:50.0921,lng:14.4037, img:IMG.goldenlane, stay:"下車參觀",
+      desc:"城堡邊一排五顏六色的迷你小屋，以前是城堡守衛與工匠的住所。最有名的是 22 號——作家卡夫卡 1916–1917 年曾在這裡寫作。可以在這裡買<b>銀書籤</b>當紀念品。"},
+    {name:"查理大橋", de:"Karlův most", lat:50.0865,lng:14.4114, img:IMG.charles, stay:"下車參觀",
+      desc:"捷克最美的石橋，長 516 公尺、寬約 10 公尺，連結舊城與小城區，橋上立著 30 座聖人雕像。找到聖約翰・內波穆克雕像底座上被摸得發亮的銅板，傳說摸了會再回到布拉格！"}
+  ],
+  xmas:[
+    {kind:"market", title:"布拉格城堡聖誕市集", de:"Vánoční trhy na Pražském hradě", img:null, lat:50.0904,lng:14.4020,
+      desc:"城堡裡的聖喬治廣場與聖維特教堂旁，冬天會擺上一排小木屋，規模小巧但氣氛很好，可以在參觀完教堂後順路買杯熱飲。",
+      when:"依城堡當年公告為準"},
+    {kind:"tip", title:"捷克的平安夜：鯉魚與小耶穌", img:null,
+      desc:"捷克人平安夜的大餐是<b>炸鯉魚配馬鈴薯沙拉</b>，所以 12 月中旬後，街頭會出現一桶一桶的活鯉魚在賣，有些家庭還會先把魚養在浴缸裡！在捷克送禮物的不是聖誕老公公，而是<b>小耶穌 Ježíšek</b>。",
+      when:"這幾天走在布拉格街頭，可以留意路邊的鯉魚桶"}
+  ]
+},
+{
+  id:4, label:"Day 4", short:"溫泉小鎮", date:19, color:"#2E4E7E",
+  start:{name:H_PRAGUE.name, lat:H_PRAGUE.lat, lng:H_PRAGUE.lng},
+  title:"12/19（六）布拉格 → 卡羅維瓦利 → 瑪利安斯凱蘭澤",
+  intro:"往西進入波希米亞溫泉區：布拉格 <b>約 130 公里</b> 到卡羅維瓦利，再 <b>約 60 公里</b> 到瑪利安斯凱蘭澤。兩個都是可以「喝」溫泉的優雅小鎮。",
+  center:[50.05,13.5], zoom:8,
+  hotel:{...H_MORRIS, desc:"今晚住在瑪利安斯凱蘭澤郊區的高爾夫度假飯店，四周是森林與球場，環境安靜。（地圖位置為概略）"},
+  breakfast:"在 Ambassador 享用早餐後退房，今天坐車時間較長，可以帶點零食上車。",
+  meals:[
+    {type:"午餐", name:"中式六菜一湯", lat:null,lng:null, desc:"溫泉小鎮裡的中式合菜午餐。"},
+    {type:"晚餐", name:"捷克豬腳餐", lat:null,lng:null, desc:"捷克烤豬腳（pečené vepřové koleno）一上桌就很壯觀！外皮烤得酥脆、裡面軟嫩，配上芥末醬、辣根和醃菜，再來一杯捷克啤酒最對味。"}
+  ],
+  stops:[
+    {name:"卡羅維瓦利", de:"Karlovy Vary", lat:50.2252,lng:12.8822, img:IMG.karlovy, stay:"下車參觀",
+      desc:"捷克最知名的溫泉小鎮。傳說 1350 年查理四世在這裡打獵，看到被獵犬咬傷的鹿跳進冒著蒸氣的泉水後竟然痊癒，於是在此建城，Karlovy Vary 就是「查理的溫泉」。沿著溫泉長廊（colonnade）走，可以用特製的<b>溫泉杯</b>直接喝不同溫度的泉水，再配一片<b>溫泉薄餅 oplatky</b>。"},
+    {name:"瑪利安斯凱蘭澤", de:"Mariánské Lázně", lat:49.9772,lng:12.7072, img:IMG.marianske, stay:"下車參觀",
+      desc:"以冷泉聞名，是歐洲風景最優美的溫泉城市之一，歌德、蕭邦、英王愛德華七世都曾來療養。鑄鐵打造的大長廊非常華麗；長廊前的「音樂噴泉」冬季通常停止演出，但白雪中的公園一樣美。"}
+  ],
+  xmas:[
+    {kind:"market", title:"卡羅維瓦利聖誕市集", de:"Vánoční trhy Karlovy Vary", img:null, lat:50.2245,lng:12.8835,
+      desc:"溫泉區的廣場在聖誕期間會有小型市集，一邊捧著熱騰騰的溫泉水、一邊逛木屋，是很特別的體驗。必買：草藥酒 <b>Becherovka</b>（小瓶裝適合送禮）與<b>溫泉薄餅</b>。",
+      when:"依當地當年公告為準"},
+    {kind:"tip", title:"捷克聖誕餅乾 cukroví", img:null,
+      desc:"捷克家庭在聖誕節前會烤上十幾種小餅乾，叫做 <b>cukroví</b>，像香草新月餅、果醬夾心餅、蜂蜜薑餅等。超市和麵包店這幾天都會賣綜合盒，買一盒在車上吃很應景。"}
+  ]
+},
+{
+  id:5, label:"Day 5", short:"皮爾森・CK小鎮", date:20, color:"#6E2A4A",
+  start:{name:H_MORRIS.name, lat:H_MORRIS.lat, lng:H_MORRIS.lng},
+  title:"12/20（日）瑪利安斯凱蘭澤 → 皮爾森 → 庫倫洛夫（CK 小鎮）",
+  intro:"中午到 <b>皮爾森</b>——全世界「Pilsner 皮爾森啤酒」的故鄉吃啤酒風味餐；下午前往童話般的 <b>CK 小鎮</b>，今晚就住在舊城廣場上！",
+  center:[49.3,13.8], zoom:8,
+  hotel:{...H_CK, desc:"飯店就在 CK 小鎮的舊城廣場上，晚上走出門就是聖誕樹與木屋市集，一定要在小鎮的夜色裡散散步。"},
+  breakfast:"在飯店享用早餐後退房。",
+  meals:[
+    {type:"午餐", name:"啤酒風味餐", lat:null,lng:null, desc:"在啤酒之都吃一頓啤酒料理，配上一杯金黃清爽的皮爾森啤酒（不喝酒的也可以點無酒精版）。"},
+    {type:"晚餐", name:"古城豬排餐", lat:null,lng:null, desc:"在 CK 古城裡享用酥炸豬排，外酥內嫩，配馬鈴薯，是中歐最受歡迎的家常菜。"}
+  ],
+  stops:[
+    {name:"皮爾森小鎮", de:"Plzeň", lat:49.7477,lng:13.3776, img:IMG.plzen, stay:"下車參觀",
+      desc:"捷克第四大城，位於西波希米亞，以啤酒文化聞名。1842 年在這裡誕生的皮爾森啤酒，是全世界淡色拉格啤酒的始祖，金黃清澈、口感清爽。共和廣場上的聖巴爾多祿茂主教座堂，尖塔是捷克最高的教堂塔樓之一。"},
+    {name:"彩繪塔", de:"Zámecká věž", lat:48.8122,lng:14.3155, img:IMG.krumlov, stay:"下車參觀",
+      desc:"CK 城堡的彩繪塔，塔身壁畫是 16 世紀的「幻影彩繪」技法，用光影與色彩做出立體的錯覺。從塔下往小鎮看，伏爾塔瓦河彎成一個 S 形把古城包起來，紅屋頂像童話一樣。（城堡護城河還養著棕熊喔！）"},
+    {name:"舊城廣場", de:"Náměstí Svornosti", lat:48.8106,lng:14.3148, stay:"下車參觀",
+      desc:"又叫市政廳廣場，四周是保存良好的中世紀哥德式與文藝復興建築，牆上還留著淡淡的彩繪壁畫。12 月廣場中央會立起聖誕樹，就在今晚飯店的門口。"},
+    {name:"聖維塔教堂", de:"Kostel sv. Víta", lat:48.8099,lng:14.3167, stay:"下車參觀",
+      desc:"建於 1407 年的哥德式教堂，起初只有聖壇，其餘部分是後來慢慢擴建的，教堂內保留許多壁畫。"}
+  ],
+  xmas:[
+    {kind:"market", title:"CK 小鎮降臨節市集", de:"Advent v Českém Krumlově", img:IMG.xmKrumlov, lat:48.8106,lng:14.3150,
+      desc:"舊城廣場上的聖誕樹、木屋和熱紅酒香，在小巧的中世紀廣場裡格外溫馨。週末傍晚常有聖誕合唱或小型演出。<b>今晚就住在廣場上</b>，吃完晚餐不用趕時間，慢慢逛。",
+      when:"12/20 是降臨期第四主日（星期日），氣氛最濃"},
+    {kind:"market", title:"皮爾森共和廣場市集", de:"Náměstí Republiky, Plzeň", img:null, lat:49.7472,lng:13.3770,
+      desc:"皮爾森的主廣場在 12 月也會擺上聖誕市集，可以在午餐後順道看看大教堂前的聖誕樹。",
+      when:"依當地當年公告為準"}
+  ]
+},
+{
+  id:6, label:"Day 6", short:"國王湖・薩爾茲堡", date:21, color:"#A8202F",
+  start:{name:H_CK.name, lat:H_CK.lat, lng:H_CK.lng},
+  title:"12/21（一）庫倫洛夫 → 國王湖・鹽礦體驗 → 薩爾茲堡",
+  intro:"往南進入德國巴伐利亞（約 <b>250 公里</b>）：先看 <b>國王湖</b>，再換上礦工服坐小火車進入 <b>鹽礦</b>，傍晚抵達莫札特的故鄉 <b>薩爾茲堡</b>。今天會經過德國，<b>護照記得隨身</b>。",
+  center:[47.72,13.03], zoom:10,
+  hotel:{...H_SZG, desc:"薩爾茲堡市區南邊的飯店，往返舊城約 10–15 分鐘車程。（地圖位置為概略）"},
+  breakfast:"在 CK 小鎮的飯店享用早餐後退房。",
+  meals:[
+    {type:"午餐", name:"德式烤雞", lat:null,lng:null, desc:"巴伐利亞風味的烤雞（Hendl），外皮金黃酥脆，是德國啤酒節的招牌菜。"},
+    {type:"晚餐", name:"中式六菜一湯", lat:null,lng:null, desc:"中式合菜晚餐，吃飽再去逛薩爾茲堡的聖誕市集。"}
+  ],
+  stops:[
+    {name:"國王湖", de:"Königssee", lat:47.5917,lng:12.9862, img:IMG.koenigssee, stay:"下車參觀",
+      desc:"位於德國巴伐利亞邊境小鎮貝希特斯加登，有「湖中之王」的美稱，湖水清澈得像翡翠。傳說四周的山峰一座像國王、一座像皇后，中間的小山像他們的孩子。照片中紅色洋蔥頂的聖巴多羅買教堂需搭船前往（自費遊船約 35 歐，依領隊說明為準）。"},
+    {name:"鹽礦礦工體驗", de:"Salzbergwerk Berchtesgaden", lat:47.6375,lng:13.0115, img:IMG.saltmine, stay:"含門票入內",
+      desc:"穿上礦工工作服，跨坐上長長的木條運輸車，一路駛進地底世界！裡面有礦工溜滑梯和地底鹽湖。地底溫度一年四季約 12°C，冬天反而比外面溫暖。"},
+    {name:"米拉貝爾花園", de:"Mirabellgarten", lat:47.8058,lng:13.0419, img:IMG.mirabell, stay:"下車參觀",
+      desc:"巴洛克風格的宮殿花園，電影《真善美》中茱莉・安德魯絲帶著孩子們唱〈Do-Re-Mi〉就在這裡拍攝。從花園可以遠眺山丘上的薩爾茲堡要塞。"},
+    {name:"莫札特故居", de:"Mozart-Wohnhaus", lat:47.8034,lng:13.0430, stay:"下車參觀",
+      desc:"建於 1617 年，莫札特一家從 1773 年起住在這裡，直到 1781 年莫札特搬去維也納。就在米拉貝爾花園附近的馬卡特廣場上。"},
+    {name:"格特萊德街", de:"Getreidegasse", lat:47.7999,lng:13.0432, img:IMG.mozart, stay:"下車參觀",
+      desc:"薩爾茲堡最有名的老街，莫札特就出生在這條街 9 號的黃色房子裡。整條街掛滿精心雕刻的鑄鐵招牌——連麥當勞都是鐵鑄的！"}
+  ],
+  xmas:[
+    {kind:"market", title:"薩爾茲堡聖誕市集", de:"Salzburger Christkindlmarkt", img:IMG.xmSalzburg, lat:47.7978,lng:13.0470,
+      desc:"在大教堂廣場（Domplatz）與主教官邸廣場（Residenzplatz），是歐洲歷史最悠久的聖誕市集之一。木屋賣手工蠟燭、吊飾和薑餅，必嚐薩爾茲堡名物<b>咖哩洋蔥香腸 Bosna</b> 和熱騰騰的<b>潘趣酒 Punsch</b>。",
+      when:"晚餐後若有自由時間最值得去；從格特萊德街走過去只要 3 分鐘"},
+    {kind:"tip", title:"〈平安夜〉的故鄉", img:null,
+      desc:"全世界最有名的聖誕歌〈平安夜 Stille Nacht〉，就是 1818 年在薩爾茲堡北邊的小鎮奧本多夫首次唱響，作詞的神父約瑟夫・莫爾出生於薩爾茲堡。在這裡聽到這首歌，感覺特別不一樣。"},
+    {kind:"tip", title:"莫札特巧克力怎麼挑？", img:null,
+      desc:"滿街都是莫札特巧克力球（Mozartkugel）！包銀藍色錫箔紙、只在 <b>Fürst 甜點店</b> 才買得到的是 1890 年的原創版；超市裡紅金色包裝的則是大量生產版，比較便宜、適合分送。"}
+  ]
+},
+{
+  id:7, label:"Day 7", short:"哈修塔特・Outlet", date:22, color:"#1D5A3A",
+  start:{name:H_SZG.name, lat:H_SZG.lat, lng:H_SZG.lng},
+  title:"12/22（二）薩爾茲堡 → 哈爾斯塔特 → 潘朵芙 Outlet → 維也納",
+  intro:"上午到 <b>世界最美小鎮哈修塔特</b>，冬天的湖光山色像水墨畫；接著前往中歐最大的 <b>Parndorf Outlet</b> 聖誕大採購，晚上抵達 <b>維也納</b>，晚餐自理方便逛街。",
+  center:[47.9,15.0], zoom:8,
+  hotel:{...H_VIE, desc:"今晚起在維也納連住兩晚（12/22–12/23）。（地圖位置為概略）"},
+  breakfast:"在飯店享用早餐後退房，今天車程較長（約 460 公里），記得帶水和零食。",
+  meals:[
+    {type:"午餐", name:"湖區鱒魚料理", lat:null,lng:null, desc:"薩爾茲卡默古特湖區的新鮮鱒魚，簡單用奶油香煎或烤，肉質細緻鮮甜。"},
+    {type:"晚餐", name:"Outlet 自由用餐（自理）", lat:null,lng:null, desc:"方便逛街，晚餐敬請自理。Outlet 裡有美食區和咖啡館，也可以吃個熱狗或維也納炸豬排快速補充體力。"}
+  ],
+  stops:[
+    {name:"哈爾斯塔特", de:"Hallstatt", lat:47.5622,lng:13.6493, img:IMG.hallstattWinter, stay:"下車參觀",
+      desc:"又譯哈修塔特，1997 年被列入世界文化遺產，是許多人的人生必去清單。這裡從史前時代就開採鹽礦，小鎮依山傍湖而建，冬天白雪覆蓋屋頂、湖面霧氣繚繞，比夏天更多了一份寧靜。小鎮居民不多，參觀時請放低音量、不要進入私人住宅區。"},
+    {name:"潘朵芙購物村", de:"Designer Outlet Parndorf", lat:47.9748,lng:16.8535, img:IMG.parndorf, stay:"自由購物",
+      desc:"中歐最大的 Outlet，超過 160 個品牌：GUCCI、PRADA、Longchamp、adidas、Nike、The North Face……對面還有 Fashion Outlet，可以買好買滿！同一家店同一天消費滿額可以辦<b>退稅</b>，記得帶護照並向店家索取退稅單。"}
+  ],
+  xmas:[
+    {kind:"tip", title:"Outlet 的聖誕採購祕訣", img:IMG.parndorf,
+      desc:"聖誕節前是 Outlet 最熱鬧的時候。先看好要買的品牌地圖、熱門店可能要排隊；退稅單要在<b>離開歐盟前（12/24 維也納機場）</b>辦理，商品要保持未使用、可供海關查看。",
+      when:"Outlet 週日固定休息，今天是星期二，放心逛"},
+    {kind:"tip", title:"冬天的哈修塔特", img:IMG.hallstatt,
+      desc:"夏天的哈修塔特是明信片上的綠色湖景（上圖），冬天則變成黑白灰的水墨世界。湖邊天鵝常常就在岸邊，拍照時記得留意結冰的石板路。"}
+  ]
+},
+{
+  id:8, label:"Day 8", short:"維也納全日", date:23, color:"#A9792B",
+  start:{name:H_VIE.name, lat:H_VIE.lat, lng:H_VIE.lng},
+  title:"12/23（三）維也納全日：熊布朗宮・百水公寓・聖史蒂芬大教堂・霍夫堡・歌劇院",
+  intro:"音樂之都的全日遊！上午進入 <b>熊布朗宮</b>（含門票、入內導覽），宮殿前就有聖誕市集；下午走遍環城大道上的地標。<b>這是旅程最後一晚</b>，好好享受維也納的聖誕夜色。",
+  center:[48.2,16.36], zoom:12,
+  hotel:{...H_VIE, desc:"連住第二晚，明天一早就要去機場，睡前把行李整理好，伴手禮的液體記得放託運。"},
+  breakfast:"在飯店享用早餐。",
+  meals:[
+    {type:"午餐", name:"奧式肋排餐", lat:null,lng:null, desc:"維也納人愛吃的烤豬肋排（Ripperl），醃得入味、烤到焦香，用手拿著啃最過癮。"},
+    {type:"晚餐", name:"中式料理六菜一湯", lat:null,lng:null, desc:"旅程最後一頓晚餐，吃完可以去市政廳廣場看聖誕燈海。"}
+  ],
+  stops:[
+    {name:"熊布朗宮", de:"Schloss Schönbrunn", lat:48.1848,lng:16.3122, img:IMG.schoenbrunn, stay:"含門票入內導覽",
+      desc:"德文原意是「美泉宮」，哈布斯堡王朝的夏宮，巴洛克風格華麗無比，是歐洲三大宮殿之一。重點展廳有仿效凡爾賽宮的鏡廳（6 歲的莫札特曾在這裡為女皇演奏）、天頂壁畫壯觀的大藝廊、瑪麗亞・特蕾莎舉行祕密會議的中國密室等。"},
+    {name:"百水公寓", de:"Hundertwasserhaus", lat:48.2072,lng:16.3943, img:IMG.hundertwasser, stay:"下車參觀",
+      desc:"1983–1986 年由奧地利藝術家百水先生設計的公共住宅，他希望建造「與植物一起生存的家」：彎彎曲曲的地板、五彩的外牆、屋頂和陽台上長滿樹木，沒有一扇窗戶是一樣的。"},
+    {name:"聖史蒂芬大教堂", de:"Stephansdom", lat:48.2085,lng:16.3731, img:IMG.stephansdom, stay:"下車參觀",
+      desc:"維也納的心臟，12 世紀開始興建，數百年間增建改建，融合羅馬式、哥德式與巴洛克風格。屋頂用 23 萬片彩色琉璃瓦拼出哈布斯堡的雙頭鷹圖案；莫札特的婚禮也在這裡舉行。"},
+    {name:"霍夫堡皇宮", de:"Hofburg", lat:48.2066,lng:16.3655, img:IMG.hofburg, stay:"下車參觀",
+      desc:"哈布斯堡王朝的冬宮，包含 18 棟建築、19 個庭院、2,600 個房間，簡直是一座城中之城。茜茜公主（伊莉莎白皇后）就住在這裡，現在也是奧地利總統辦公室所在地。"},
+    {name:"維也納國立歌劇院", de:"Wiener Staatsoper", lat:48.2030,lng:16.3691, img:IMG.opera, stay:"下車參觀",
+      desc:"全世界公認第一流的歌劇院，每年演出超過 300 場，所有音樂家都以站上這個舞台為畢生榮幸。若想聽一場正式音樂會，可以參加自費的維也納音樂會（約 100–120 歐，依領隊說明為準）。"}
+  ],
+  xmas:[
+    {kind:"market", title:"熊布朗宮聖誕市集", de:"Weihnachtsmarkt Schloss Schönbrunn", img:null, lat:48.1859,lng:16.3125,
+      desc:"就在宮殿正門前的大廣場上，以黃色宮殿為背景，有巨大的聖誕樹和手工藝攤位，品質很好、比較不擁擠。參觀完宮殿出來就能逛。",
+      when:"今天參觀熊布朗宮時順路"},
+    {kind:"market", title:"市政廳廣場聖誕市集", de:"Wiener Christkindlmarkt am Rathausplatz", img:IMG.xmVienna, lat:48.2104,lng:16.3578,
+      desc:"維也納最大的聖誕市集！新哥德式市政廳變身巨型降臨曆，公園樹上掛滿燈球和愛心。熱飲用的是每年不同圖案的<b>紀念馬克杯</b>，買飲料時會加收押金，喝完可退杯，也可以直接把杯子帶回家當紀念。",
+      when:"晚餐後若有空檔，走去霍夫堡附近就能看到燈海"},
+    {kind:"market", title:"卡爾教堂藝術市集", de:"Art Advent am Karlsplatz", img:IMG.xmKarlsplatz, lat:48.1985,lng:16.3717,
+      desc:"在巴洛克卡爾教堂前，以手工藝品和有機食物為主，氣氛比較文青，離歌劇院走路只要 5 分鐘。"},
+    {kind:"tip", title:"維也納的聖誕甜點", img:null,
+      desc:"香草新月餅 <b>Vanillekipferl</b>、烤栗子 <b>Maroni</b>，還有 1898 年創立、粉紅包裝的 <b>Manner 威化餅</b>（聖史蒂芬大教堂旁就有旗艦店），都是帶回台灣的好伴手禮。"}
+  ]
+},
+{
+  id:9, label:"Day 9", short:"平安夜・賦歸", date:24, color:"#2E4E7E",
+  start:{name:H_VIE.name, lat:H_VIE.lat, lng:H_VIE.lng},
+  title:"12/24（四）維也納 ✈ 桃園（夜宿機上）",
+  intro:"今天是 <b>平安夜</b>！早起梳洗、享用早餐後前往維也納機場，搭 <b>CI064 11:00</b> 直飛回台灣。在飛機上度過一個特別的平安夜。",
+  center:[48.16,16.45], zoom:11,
+  hotel:{name:"夜宿機上", note:"中華航空 CI064 返台航班", lat:null, lng:null, skipBounds:true,
+    desc:"在回家的班機上度過平安夜。表定飛行約 12 小時，台灣時間 12/25 清晨抵達。"},
+  breakfast:"在飯店享用早餐後退房，直接前往機場。",
+  meals:[
+    {type:"午餐", name:"機上簡餐", lat:null,lng:null, desc:"中華航空機上餐點。"},
+    {type:"晚餐", name:"機上簡餐", lat:null,lng:null, desc:"中華航空機上餐點，在雲端上說一聲「聖誕快樂」。"}
+  ],
+  stops:[
+    {name:"維也納國際機場（搭機返台）", de:"Flughafen Wien", lat:VIE.lat,lng:VIE.lng, stay:"11:00 起飛",
+      desc:"搭乘中華航空 CI064 維也納 11:00 → 桃園 隔天 05:35。<b>Outlet 的退稅要在這裡辦</b>：先到退稅櫃檯蓋章（商品要能讓海關查看，建議提早到機場）。行動電源放隨身行李；新鮮水果、肉製品不可帶回台灣。"},
+    {name:"桃園國際機場（抵達）", de:"Taoyuan Intl. Airport", lat:TPE.lat,lng:TPE.lng, fly:true, stay:"隔天 05:35 抵達",
+      desc:"表定台灣時間 12/25 清晨 05:35 抵達桃園國際機場第一航廈。"}
+  ],
+  xmas:[
+    {kind:"tip", title:"奧地利的平安夜 Heiliger Abend", img:null,
+      desc:"在奧地利，平安夜是全家團聚最重要的一晚：商店大多<b>中午過後就打烊</b>，晚上點亮聖誕樹、交換禮物，午夜去教堂望彌撒。我們早上就出發，正好不受影響；機場商店照常營業，可以買最後的伴手禮。",
+      when:"想買市區伴手禮的，請在 12/23 前買齊"}
+  ]
+},
+{
+  id:10, label:"Day 10", short:"聖誕快樂・到家", date:25, color:"#A8202F",
+  title:"12/25（五）抵達桃園・聖誕快樂！",
+  intro:"清晨 <b>05:35</b> 回到桃園，<b>Merry Christmas！</b>回家後別忘了把大家拍的照片、寫的見聞匯整起來，做一本屬於我們的聖誕旅遊書 📖",
+  center:[25.0777,121.2328], zoom:11,
+  hotel:{name:"溫暖的家", note:"結束難忘的奧捷聖誕之旅，平安返抵家門", lat:null, lng:null, skipBounds:true,
+    desc:"帶著滿滿的聖誕回憶回到溫暖的家，好好補眠、調時差！"},
+  breakfast:"機上享用早餐。",
+  meals:[
+    {type:"早餐", name:"機上簡餐", lat:null,lng:null, desc:"降落前的機上早餐。"}
+  ],
+  stops:[
+    {name:"桃園國際機場（抵達）", de:"Taoyuan Intl. Airport T1", lat:TPE.lat,lng:TPE.lng, stay:"05:35 抵達",
+      desc:"抵達後通關、領行李。入境時若攜帶超過免稅額的菸酒、超過等值 1 萬美元的外幣現金等，要走紅線申報；水果與肉製品禁止攜帶。家人接機可先打機場旅客服務中心（03）398-3274 確認班機抵達時間。"}
+  ],
+  xmas:[
+    {kind:"tip", title:"做一本聖誕旅遊書", img:null,
+      desc:"往下捲到「旅途相簿」：每個人都可以把手機裡的照片和見聞加進來，再用 JSON 檔互相分享、合併。最後按「📖 旅遊書」，就會自動排出一本歐洲聖誕風格的雜誌式相片書（可輸出送印 PDF）。",
+      when:"Merry Christmas & Happy New Year 2027!"}
+  ]
+}
+];
+
+/* =========================================================
+   行前錦囊（整理自說明會資料）
+   ========================================================= */
+const GUIDE_HTML = `
+<div class="gblock">
+  <h3>🗺️ 十日路線總覽</h3>
+  <img class="route-img" id="routeImg" src="${IMG.routemap}" alt="直飛維也納 奧捷10日行程圖">
+  <p style="margin:10px 0 0;color:var(--ink-soft);font-size:.95rem">維也納進出：布拉格 → 卡羅維瓦利 → 瑪利安斯凱蘭澤 → 皮爾森 → CK 小鎮 → 國王湖 → 薩爾茲堡 → 哈修塔特 → Outlet → 維也納</p>
+</div>
+<div class="gblock">
+  <h3>✈️ 集合與航班</h3>
+  <table>
+    <tr><th>集合</th><td>2026/12/16（三）20:35　桃園機場第一航廈　中華航空 10 號團體櫃檯後方空地</td></tr>
+    <tr><th>領隊</th><td>張虔華 小姐（聯絡電話與 LINE 請見說明會資料）</td></tr>
+    <tr><th>去程</th><td>CI063　桃園 23:35 → 維也納 06:50（+1）　約 14 小時</td></tr>
+    <tr><th>回程</th><td>CI064　維也納 11:00 → 桃園 05:35（+1）　約 12 小時</td></tr>
+  </table>
+</div>
+<div class="gblock">
+  <h3>🏨 住宿一覽</h3>
+  <table>
+    <tr><th>日期</th><th>飯店</th><th>電話</th></tr>
+    <tr><td>12/16</td><td>夜宿機上</td><td>—</td></tr>
+    <tr><td>12/17–18</td><td>5★ Ambassador Prague</td><td>+420 224 193 111</td></tr>
+    <tr><td>12/19</td><td>Golf Hotel Morris（瑪利安斯凱蘭澤）</td><td>+420 778 400 369</td></tr>
+    <tr><td>12/20</td><td>Hotel Grand Český Krumlov</td><td>+420 380 711 671</td></tr>
+    <tr><td>12/21</td><td>Amadeo Hotel Schaffenrath（薩爾茲堡）</td><td>+43 662 639 000</td></tr>
+    <tr><td>12/22–23</td><td>Senator Hotel Vienna</td><td>+43 1 48808</td></tr>
+    <tr><td>12/24</td><td>夜宿機上</td><td>—</td></tr>
+  </table>
+</div>
+<div class="gcols">
+  <div class="gblock">
+    <h3>🧳 行李打包</h3>
+    <ul>
+      <li>經濟艙託運 <b>2 件、各 23 公斤</b>（長寬高合計 ≤158 公分）；手提 1 件 7 公斤（56×36×23 公分）。</li>
+      <li>行動電源、備用鋰電池（100Wh 以下）、打火機：<b>只能放隨身</b>。</li>
+      <li>指甲刀、腳架、自拍棒：放託運。</li>
+      <li>液體每瓶 ≤100ml，裝進 1 公升透明夾鏈袋。</li>
+      <li>護照效期需 6 個月以上，簽名欄要親自簽名。</li>
+    </ul>
+  </div>
+  <div class="gblock">
+    <h3>🧣 天氣與穿著（12 月）</h3>
+    <ul>
+      <li>氣溫約 <b>-5℃～0℃</b>，常下雪；室內、車上有暖氣，採<b>洋蔥式穿法</b>。</li>
+      <li>日出約 07:30、<b>日落約 16:00</b>、17:00 全黑——市集燈光最美的時候。</li>
+      <li>圍巾、毛帽、手套、暖暖包必備；鞋子要<b>防滑防水</b>，石板路多。</li>
+      <li>歐洲乾燥：乳液、護唇膏、護手霜；冬天紫外線仍強，帶太陽眼鏡。</li>
+      <li>進教堂、宮殿不可穿拖鞋涼鞋、短褲。</li>
+    </ul>
+  </div>
+  <div class="gblock">
+    <h3>💶 貨幣與付款</h3>
+    <ul>
+      <li>奧地利用<b>歐元</b>；捷克用<b>克朗 CZK</b>，觀光區也常收歐元或刷卡。</li>
+      <li>建議每人帶 <b>300～500 歐元</b>現金＋兩張信用卡，100 歐以下面額最好用。</li>
+      <li>聖誕市集小攤常只收現金，準備些零錢。</li>
+      <li>電壓 220V，<b>雙圓孔插頭</b>；時差：比台灣<b>慢 7 小時</b>。</li>
+    </ul>
+  </div>
+  <div class="gblock">
+    <h3>🤝 小費參考</h3>
+    <ul>
+      <li>導遊／領隊／司機服務費：<b>每人每天 12 歐元 × 10 天</b>。</li>
+      <li>床頭小費：每房每天 1 歐元；行李小費每件 1～3 歐元。</li>
+      <li>遊船每位 1～2 歐元；歐洲廁所多需付費，每次 0.5～2 歐元。</li>
+      <li>捷克餐廳習慣把金額尾數進位，約 10～30 克朗。</li>
+    </ul>
+  </div>
+</div>
+<div class="gblock" style="margin-top:18px">
+  <h3>🎟️ 自費項目參考（以領隊說明為準）</h3>
+  <table>
+    <tr><th>項目</th><th>時間</th><th>費用</th><th>備註</th></tr>
+    <tr><td>國王湖遊船</td><td>1 小時</td><td>35 歐</td><td>15 人成行</td></tr>
+    <tr><td>維也納音樂會</td><td>1.5 小時</td><td>100～120 歐</td><td>含車資，座位依預訂</td></tr>
+    <tr><td>卡羅維瓦利溫泉小鎮／捷克烤鴨餐／鹽礦／熊布朗宮</td><td>—</td><td>—</td><td>本團行程已包含，無需加購</td></tr>
+  </table>
+</div>
+<div class="gblock">
+  <h3>🍽️ 飲食小叮嚀</h3>
+  <ul>
+    <li>歐洲餐廳上菜慢、口味偏鹹，飲用水與飲料通常要另外付費。</li>
+    <li>旅館多半沒有熱水壺，習慣喝熱水的請帶保溫瓶。</li>
+    <li>可帶 2～3 包零食在車上吃，但<b>不可攜帶肉類、奶類</b>。</li>
+    <li>剩菜打包或自備水壺裝飯店飲料，在歐洲被視為失禮。</li>
+  </ul>
+</div>
+<div class="gblock">
+  <h3>🗣️ 聖誕實用小句子</h3>
+  <div class="phrases">
+    <div class="phrase"><b>Frohe Weihnachten!</b><span>（德語）聖誕快樂！— 奧地利、德國</span></div>
+    <div class="phrase"><b>Veselé Vánoce!</b><span>（捷克語）聖誕快樂！讀音近「威謝雷 瓦諾采」</span></div>
+    <div class="phrase"><b>Danke schön</b><span>（德語）非常謝謝</span></div>
+    <div class="phrase"><b>Děkuji</b><span>（捷克語）謝謝，讀音近「傑庫伊」</span></div>
+    <div class="phrase"><b>Einen Glühwein, bitte</b><span>（德語）請給我一杯熱紅酒</span></div>
+    <div class="phrase"><b>Pfand zurück, bitte</b><span>（德語）請退我杯子押金</span></div>
+  </div>
+</div>
+<div class="gblock">
+  <h3>🛡️ 安全守則</h3>
+  <ul>
+    <li>觀光區扒手多：背有拉鍊的包包，護照、錢包不外露，不在公共場合數鈔票。</li>
+    <li>古城巷弄容易迷路，萬一落單請<b>站在原地</b>等領隊回來找。</li>
+    <li>雪地、結冰石板路要放慢腳步。夜間外出請告知領隊或團友，不要單獨行動。</li>
+  </ul>
+</div>`;
+
+/* =========================================================
+   APP STATE / RENDER
+   ========================================================= */
+let map, markersLayer, routeLayer, router;
+let currentDayIdx = 0;
+
+function pinHTML(bg, inner, size){
+  return `<div style="background:${bg};width:${size}px;height:${size}px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;">
+            <span style="transform:rotate(45deg);font-size:${size*0.46}px;font-weight:900;color:#fff;">${inner}</span></div>`;
+}
+function iconFor(kind, color){
+  const emoji = kind==="hotel" ? "🏨" : kind==="meal" ? "🍽️" : kind==="xmas" ? "🎄" : "📍";
+  return L.divIcon({ className:"", html:pinHTML(color, emoji, 38), iconSize:[38,38], iconAnchor:[19,36], popupAnchor:[0,-34] });
+}
+function numberedIcon(num, color){
+  return L.divIcon({ className:"", html:pinHTML(color, num, 40), iconSize:[40,40], iconAnchor:[20,38], popupAnchor:[0,-36] });
+}
+function chipMarker(latlng, text, color){
+  return L.marker(latlng, { interactive:false, icon: L.divIcon({ className:"", iconSize:null,
+    html:`<div style="background:#fff;border:2px solid ${color};border-radius:10px;padding:3px 10px;font-size:.85rem;font-weight:800;color:${color};white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25);">${text}</div>` }) });
+}
+function fmtMins(m){ return m>=60 ? `約${Math.floor(m/60)}小時${m%60?(m%60)+'分':''}` : `約${m}分鐘`; }
+
+function initMap(){
+  map = L.map('map', {scrollWheelZoom:true});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'&copy; OpenStreetMap' }).addTo(map);
+  markersLayer = L.layerGroup().addTo(map);
+  routeLayer = L.layerGroup().addTo(map);
+  router = L.Routing.osrmv1({serviceUrl:'https://router.project-osrm.org/route/v1'});
+}
+
+const ROUTE_CACHE_KEY='acx-route-cache-v1';
+let routeCache={};
+try{ routeCache=JSON.parse(localStorage.getItem(ROUTE_CACHE_KEY)||'{}'); }catch(e){ routeCache={}; }
+function legKey(a,b){ return [a.lat,a.lng,b.lat,b.lng].map(v=>v.toFixed(4)).join(','); }
+
+function paintLeg(coords, mins, color){
+  const line = L.polyline(coords, {color:color, weight:5, opacity:.85}).addTo(routeLayer);
+  if(L.polylineDecorator){
+    L.polylineDecorator(line, { patterns: [{ offset:'80%', repeat:0,
+      symbol: L.Symbol.arrowHead({pixelSize:14, polygon:true, pathOptions:{color:color, fillOpacity:1, weight:0}}) }] }).addTo(routeLayer);
+  }
+  chipMarker(coords[Math.floor(coords.length/2)], '🚌 '+fmtMins(mins), color).addTo(routeLayer);
+}
+function flyLeg(from, to, color){
+  L.polyline([from,to], {color:color, weight:3, dashArray:'2,10', opacity:.9}).addTo(routeLayer);
+  chipMarker(from, '✈ 飛往'+(to.lat>40?'維也納':'台灣'), color).addTo(routeLayer);
+}
+function drawLeg(from, to, color){
+  const k = legKey(from,to), hit = routeCache[k];
+  if(hit){ paintLeg(hit.c.map(p=>L.latLng(p[0],p[1])), hit.m, color); return; }
+  router.route([{latLng:from},{latLng:to}], function(err, routes){
+    if(err || !routes || !routes.length){
+      L.polyline([from,to], {color:color, weight:4, dashArray:'8,8', opacity:.8}).addTo(routeLayer); return;
+    }
+    const route = routes[0], mins = Math.max(1, Math.round(route.summary.totalTime/60));
+    paintLeg(route.coordinates, mins, color);
+    const thin = route.coordinates.filter((p,i,a)=> i%4===0 || i===a.length-1).map(p=>[+p.lat.toFixed(5), +p.lng.toFixed(5)]);
+    routeCache[k] = {c:thin, m:mins};
+    try{ localStorage.setItem(ROUTE_CACHE_KEY, JSON.stringify(routeCache)); }catch(e){}
+  });
+}
+// 路線：從前一晚的飯店（day.start）出發，依序走過景點，最後回到今晚飯店（機上過夜則不畫）
+function routePoints(day){
+  const pts = day.stops.filter(s=>s.lat!=null);
+  const out = day.start ? [day.start, ...pts] : pts.slice();
+  if(day.hotel && day.hotel.lat && !day.hotel.skipBounds) out.push(day.hotel);
+  return out;
+}
+function drawRouteLegs(day){
+  routeLayer.clearLayers();
+  const pts = routePoints(day);
+  for(let i=0;i<pts.length-1;i++){
+    const from = L.latLng(pts[i].lat, pts[i].lng), to = L.latLng(pts[i+1].lat, pts[i+1].lng);
+    if(from.distanceTo(to) < 30) continue;
+    if(pts[i+1].fly) flyLeg(from, to, day.color); else drawLeg(from, to, day.color);
+  }
+}
+
+function tripDayIndexToday(){
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth()+1, d = now.getDate();
+  if(y!==2026 || m!==12) return -1;
+  return DAYS.findIndex(x=>x.date===d);
+}
+
+function renderDayNav(){
+  const nav = document.getElementById('dayNav'), todayIdx = tripDayIndexToday();
+  nav.innerHTML = '';
+  DAYS.forEach((d,i)=>{
+    const b = document.createElement('button');
+    b.className='day-btn'+(i===currentDayIdx?' active':'')+(i===todayIdx?' today':'');
+    b.type='button';
+    b.style.setProperty('--day-color', d.color);
+    b.innerHTML = `<span class="d">${d.date}<sup>Dec</sup></span><span class="l">${d.label}</span><small>${d.short}</small>`;
+    b.onclick = ()=>{ currentDayIdx=i; hideGuide(); renderAll(); };
+    nav.appendChild(b);
+  });
+}
+
+function chip(html){ const d=document.createElement('div'); d.innerHTML=html.trim(); return d.firstChild; }
+function photoBlock(img, color){
+  return img ? `<img class="card-photo" src="${img}" alt="" loading="lazy" decoding="async">`
+             : `<div class="card-photo-placeholder" style="--day-color:${color}">🎄</div>`;
+}
+function plain(html){ const d=document.createElement('div'); d.innerHTML=html; return d.textContent; }
+
+function stopModal(s, idx){
+  openModal({title:s.name, loc:`${s.de?s.de+'　・　':''}第 ${idx+1} 站　・　${s.stay||''}`, text:s.desc, tags:[s.stay||'景點'], img:s.img});
+}
+function xmasModal(x){
+  openModal({title:x.title, loc:x.de||'', text:x.desc + (x.when?`</p><p>🕯️ <b>${x.when}</b>`:''), tags:[x.kind==='market'?'聖誕市集':'聖誕小知識'], img:x.img});
+}
+
+function renderDay(){
+  const day = DAYS[currentDayIdx];
+  document.documentElement.style.setProperty('--day-color', day.color);
+  document.getElementById('dayTitle').textContent = `${day.label}｜${day.title}`;
+  document.getElementById('hotelChip').innerHTML = `${day.hotel.lat?'🏨':'🌙'} 今晚：<b>${day.hotel.name}</b>`;
+  document.getElementById('dayIntro').innerHTML = day.intro || '';
+
+  // ---- map ----
+  markersLayer.clearLayers(); routeLayer.clearLayers();
+  map.setView(day.center, day.zoom);
+  const bounds = [];
+  const H = day.hotel;
+  if(H.lat){
+    L.marker([H.lat,H.lng], {icon: iconFor('hotel', '#2E5E86')}).addTo(markersLayer)
+      .bindPopup(`<b>🏨 ${H.name}</b>`)
+      .on('click', ()=> openModal({title:H.name, loc:'今晚住宿', text:H.desc, tags:['飯店', H.note]}));
+    if(!H.skipBounds) bounds.push(L.latLng(H.lat,H.lng));
+  }
+  if(day.start){
+    if(!(H.lat===day.start.lat && H.lng===day.start.lng)){
+      L.marker([day.start.lat, day.start.lng], {icon: iconFor('hotel', '#2E5E86')}).addTo(markersLayer).bindPopup(`<b>出發：${day.start.name}</b>`);
+    }
+    bounds.push(L.latLng(day.start.lat, day.start.lng));
+  }
+  day.meals.forEach(m=>{
+    if(m.lat==null) return;
+    L.marker([m.lat,m.lng], {icon: iconFor('meal', '#2F6B45')}).addTo(markersLayer)
+      .bindPopup(`<b>🍽️ ${m.type}：${m.name}</b>`)
+      .on('click', ()=> openModal({title:m.name, loc:m.type, text:m.desc, tags:[m.type]}));
+    bounds.push(L.latLng(m.lat,m.lng));
+  });
+  (day.xmas||[]).forEach(x=>{
+    if(x.lat==null) return;
+    L.marker([x.lat,x.lng], {icon: iconFor('xmas', '#C9A24A'), zIndexOffset:-100}).addTo(markersLayer)
+      .bindPopup(`<b>🎄 ${x.title}</b>`).on('click', ()=> xmasModal(x));
+  });
+  day.stops.forEach((s,idx)=>{
+    if(s.lat==null) return;
+    L.marker([s.lat,s.lng], {icon: numberedIcon(idx+1, day.color), zIndexOffset:200}).addTo(markersLayer)
+      .bindPopup(`<b>${idx+1}. ${s.name}</b>${s.stay?`<br>${s.stay}`:''}`)
+      .on('click', ()=> stopModal(s, idx));
+    if(!s.fly) bounds.push(L.latLng(s.lat,s.lng));
+  });
+  if(bounds.length>1) map.fitBounds(L.latLngBounds(bounds), {padding:[40,40], maxZoom:15});
+  else if(bounds.length===1) map.setView(bounds[0], 12);
+  if(routePoints(day).length>1) drawRouteLegs(day);
+
+  // ---- stops ----
+  const stopGrid = document.getElementById('stopGrid');
+  stopGrid.innerHTML='';
+  if(day.start){
+    const sn = chip(`<div class="breakfast-note" style="grid-column:1/-1;margin-top:0">🚌 <b>出發：</b>早上從「${day.start.name}」出發，地圖上的路線從這裡開始。</div>`);
+    stopGrid.appendChild(sn);
+  }
+  day.stops.forEach((s,idx)=>{
+    const c = chip(`<div class="card stop" style="--day-color:${day.color}">
+      ${photoBlock(s.img, day.color)}
+      <div class="num">${idx+1}</div>
+      <span class="kicker" style="--day-color:${day.color}">景點</span>${s.stay?`<span class="kicker" style="--day-color:#8A6A2A">${s.stay}</span>`:''}
+      <h3>${s.name}${s.de?`<span class="de">${s.de}</span>`:''}</h3>
+      <p>${plain(s.desc).slice(0,56)}…</p>
+    </div>`);
+    c.onclick = ()=> stopModal(s, idx);
+    stopGrid.appendChild(c);
+  });
+  if(H.lat && !H.skipBounds){
+    stopGrid.appendChild(chip(`<div class="breakfast-note" style="grid-column:1/-1;margin-top:0">🌙 <b>回飯店：</b>行程結束後前往「${H.name}」休息，地圖上的路線最後一段就是到飯店。</div>`));
+  }
+
+  // ---- christmas ----
+  const xg = document.getElementById('xmasGrid');
+  xg.innerHTML='';
+  (day.xmas||[]).forEach(x=>{
+    const c = chip(`<div class="xcard ${x.kind}">
+      ${x.img?`<img src="${x.img}" alt="" loading="lazy" decoding="async">`:''}
+      <div class="xb">
+        <span class="xk">${x.kind==='market'?'🎄 聖誕市集':'✨ 聖誕小知識'}</span>
+        <h3>${x.title}</h3>
+        <p>${plain(x.desc).slice(0,64)}…</p>
+        ${x.when?`<div class="when">🕯️ ${x.when}</div>`:''}
+      </div></div>`);
+    c.onclick = ()=> xmasModal(x);
+    xg.appendChild(c);
+  });
+
+  // ---- meals ----
+  const mealGrid = document.getElementById('mealGrid');
+  mealGrid.innerHTML='';
+  day.meals.forEach(m=>{
+    const c = chip(`<div class="card meal"><span class="kicker" style="--day-color:#2F6B45">${m.type}</span><h3>${m.name}</h3><p>${m.desc}</p></div>`);
+    c.onclick = ()=> openModal({title:m.name, loc:m.type, text:m.desc, tags:[m.type]});
+    mealGrid.appendChild(c);
+  });
+
+  // ---- hotel ----
+  const hotelGrid = document.getElementById('hotelGrid');
+  hotelGrid.innerHTML='';
+  const hc = chip(`<div class="card hotel"><span class="kicker" style="--day-color:#2E5E86">${H.lat?'住宿':'過夜'}</span><h3>${H.name}</h3><p>${H.note}</p><p style="margin-top:8px;">${H.desc}</p></div>`);
+  hc.onclick = ()=> openModal({title:H.name, loc:'今晚住宿', text:H.desc, tags:[H.note]});
+  hotelGrid.appendChild(hc);
+  if(day.breakfast) hotelGrid.appendChild(chip(`<div class="breakfast-note">🍳 <b>早餐：</b>${day.breakfast}</div>`));
+
+  if(window.Journal) Journal.onDay(day);
+}
+
+function renderAll(){
+  renderDayNav();
+  renderDay();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+/* ---------- MODAL ---------- */
+function openModal({title, loc, text, tags=[], img=null}){
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalLoc').textContent = loc || '';
+  document.getElementById('modalText').innerHTML = `<p>${text}</p>`;
+  document.getElementById('modalTags').innerHTML = tags.filter(Boolean).map(t=>`<span>${t}</span>`).join('');
+  const mi = document.getElementById('modalImg');
+  if(img){ mi.src = img; mi.style.display='block'; } else { mi.removeAttribute('src'); mi.style.display='none'; }
+  document.getElementById('modalOverlay').classList.add('show');
+  if(window.Journal) Journal.onModal(title);
+}
+function closeModal(){ document.getElementById('modalOverlay').classList.remove('show'); }
+document.getElementById('modalClose').onclick = closeModal;
+document.getElementById('modalOverlay').addEventListener('click', e=>{ if(e.target.id==='modalOverlay') closeModal(); });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
+
+/* ---------- 行前錦囊 ---------- */
+function showGuide(scrollToRoute){
+  const gv = document.getElementById('guideView');
+  if(!document.getElementById('guideBody').innerHTML){
+    document.getElementById('guideBody').innerHTML = GUIDE_HTML;
+    document.getElementById('routeImg').onclick = ()=> openModal({title:'十日路線總覽', loc:'直飛維也納．五星奧捷 10 日', text:'維也納進出，一路經過捷克與奧地利，第 6 天還會短暫進入德國巴伐利亞的國王湖。', img:IMG.routemap});
+  }
+  gv.classList.add('show');
+  document.getElementById('dayView').style.display='none';
+  (scrollToRoute ? document.getElementById('routeImg') : gv).scrollIntoView({behavior:'smooth', block:'start'});
+}
+function hideGuide(){
+  document.getElementById('guideView').classList.remove('show');
+  document.getElementById('dayView').style.display='';
+  if(map) setTimeout(()=>map.invalidateSize(), 50);
+}
+document.getElementById('guideBtn').onclick = ()=> showGuide(false);
+document.getElementById('routeBtn').onclick = ()=> showGuide(true);
+document.getElementById('guideBack').onclick = ()=>{ hideGuide(); document.getElementById('dayNav').scrollIntoView({behavior:'smooth'}); };
+
+/* ---------- 聖誕裝飾：燈串、雪花、倒數 ---------- */
+(function decorate(){
+  const cols = ['#E2433F','#F2C14E','#3FA36B','#4F8FE0','#F2F2F2'];
+  ['bulbsTop','bulbsBottom','bulbsFoot'].forEach((id,k)=>{
+    const el = document.getElementById(id); if(!el) return;
+    const n = Math.max(12, Math.round(window.innerWidth/42));
+    el.innerHTML = Array.from({length:n}, (_,i)=>`<i class="bulb" style="--c:${cols[(i+k)%cols.length]};--d:${(i%5)*0.45}s"></i>`).join('');
+  });
+
+  const cd = document.getElementById('countdown');
+  const now = new Date(), dep = new Date(2026,11,16,20,35), ret = new Date(2026,11,25,12,0);
+  const days = Math.ceil((new Date(2026,11,16) - new Date(now.getFullYear(),now.getMonth(),now.getDate()))/86400000);
+  if(now < dep) cd.innerHTML = days>0 ? `🎄 距離出發還有 <b>${days}</b> 天` : `🎄 <b>今晚</b> 出發！20:35 機場見`;
+  else if(now < ret){ const i = tripDayIndexToday(); cd.innerHTML = `✨ 旅途中・今天是 <b>${i>=0?DAYS[i].label:'聖誕假期'}</b>`; }
+  else cd.innerHTML = `📖 旅程結束了，來做一本 <b>聖誕旅遊書</b> 吧`;
+
+  const cv = document.getElementById('snow'), hero = cv.parentElement;
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const ctx = cv.getContext('2d'); let W,Hh,flakes=[];
+  function size(){ const r = window.devicePixelRatio||1; W=hero.clientWidth; Hh=hero.clientHeight; cv.width=W*r; cv.height=Hh*r; ctx.setTransform(r,0,0,r,0,0); }
+  size(); window.addEventListener('resize', size);
+  const N = Math.min(110, Math.round(W/9));
+  for(let i=0;i<N;i++) flakes.push({x:Math.random()*W, y:Math.random()*Hh, r:0.8+Math.random()*2.6, s:0.3+Math.random()*0.9, w:Math.random()*Math.PI*2});
+  let visible = true;
+  new IntersectionObserver(es=>{ visible = es[0].isIntersecting; }).observe(hero);
+  (function tick(){
+    if(visible){
+      ctx.clearRect(0,0,W,Hh);
+      ctx.fillStyle='rgba(255,255,255,.85)';
+      for(const f of flakes){
+        f.y += f.s; f.w += 0.012; f.x += Math.sin(f.w)*0.35;
+        if(f.y > Hh+4){ f.y=-4; f.x=Math.random()*W; }
+        ctx.globalAlpha = 0.35 + f.r/5;
+        ctx.beginPath(); ctx.arc(f.x,f.y,f.r,0,Math.PI*2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    requestAnimationFrame(tick);
+  })();
+})();
+
+/* ---------- INIT ---------- */
+(function(){ const i = tripDayIndexToday(); if(i>=0) currentDayIdx = i; })();
+initMap();
+renderAll();
+</script>
+<script src="journal.js"></script>
+<script src="book.js"></script>
+<script src="pwa.js"></script>
+</body>
+</html>

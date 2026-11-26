@@ -1,0 +1,17 @@
+{
+  "name": "相約奧捷：聖誕十日",
+  "short_name": "相約奧捷",
+  "description": "維也納・布拉格・薩爾茲堡的聖誕旅行攻略、相片記錄與旅遊書",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F2A1F",
+  "theme_color": "#0F2A1F",
+  "lang": "zh-Hant",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
