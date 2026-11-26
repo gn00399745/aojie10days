@@ -955,7 +955,7 @@ function renderDay(){
 
   // ---- map ----
   markersLayer.clearLayers(); routeLayer.clearLayers();
-  map.setView(day.center, day.zoom);
+  map.setView(day.center, day.zoom, {animate:false});
   const bounds = [];
   const H = day.hotel;
   if(H.lat){
@@ -989,7 +989,7 @@ function renderDay(){
       .on('click', ()=> stopModal(s, idx));
     if(!s.fly) bounds.push(L.latLng(s.lat,s.lng));
   });
-  if(bounds.length>1) map.fitBounds(L.latLngBounds(bounds), {padding:[40,40], maxZoom:15});
+  if(bounds.length>1) map.fitBounds(L.latLngBounds(bounds), {padding:[40,40], maxZoom:15, animate:false});
   else if(bounds.length===1) map.setView(bounds[0], 12);
   if(routePoints(day).length>1) drawRouteLegs(day);
 
