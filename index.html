@@ -253,6 +253,41 @@ main{ max-width:1180px; margin:0 auto; padding: 22px 16px 70px;}
   text-shadow:0 1px 4px rgba(0,0,0,.4);
 }
 
+/* ---------- 上一天／下一天 ---------- */
+.day-pager{ display:flex; gap:12px; align-items:stretch; margin:34px 0 10px; }
+.pager-btn{
+  display:flex; align-items:center; gap:12px; border-radius:20px; cursor:pointer;
+  font-family:inherit; text-align:left; min-height:76px; padding:12px 16px;
+  transition:transform .15s ease, box-shadow .15s ease;
+}
+.pager-btn:active{ transform:scale(.97); }
+.pager-btn .arrow{ font-size:1.5rem; line-height:1; flex:0 0 auto; }
+.pager-btn .txt{ display:flex; flex-direction:column; min-width:0; }
+.pager-btn .k{ font-size:.82rem; font-weight:800; letter-spacing:.08em; opacity:.85; }
+.pager-btn .t{ font-family:var(--serif); font-weight:900; font-size:1.1rem; line-height:1.3; }
+.pager-btn .t i{ font-family:"Playfair Display",serif; font-style:italic; font-weight:700; margin-right:6px; }
+.pager-btn .s{ font-size:.85rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:.85; }
+.pager-btn.prev{
+  flex:0 0 auto; background:var(--panel); color:var(--ink); border:2px solid var(--line);
+}
+.pager-btn.prev{ gap:8px; padding:10px 14px; }
+.pager-btn.prev .t{ font-size:.98rem; }
+.pager-btn.prev .s{ display:none; }
+.pager-btn.next{
+  flex:1; min-width:0; justify-content:space-between; color:#FFF8EA; border:2px solid var(--gold-light);
+  background:
+    radial-gradient(circle at 85% 20%, rgba(255,255,255,.18) 0 2px, transparent 3px),
+    radial-gradient(circle at 70% 75%, rgba(255,255,255,.14) 0 2px, transparent 3px),
+    linear-gradient(135deg, var(--red), var(--red-dark));
+  box-shadow:0 10px 24px rgba(126,26,38,.3);
+}
+.pager-btn.next .k{ color:var(--gold-light); }
+.pager-btn.next .arrow{
+  width:44px; height:44px; border-radius:50%; display:grid; place-items:center;
+  background:var(--gold); color:#3A0D12; font-size:1.3rem;
+}
+.pager-btn.next.home{ background:linear-gradient(135deg, var(--pine), var(--pine-deep)); box-shadow:0 10px 24px rgba(15,42,31,.3); }
+
 /* ---------- MODAL ---------- */
 .modal-overlay{
   position:fixed; inset:0; background:rgba(8,22,16,.66);
@@ -445,6 +480,9 @@ footer .msg{ font-family:var(--script); font-size:2rem; color:var(--red); margin
 
     <!-- 旅途相簿與見聞（journal.js） -->
     <div id="journalMount"></div>
+
+    <!-- 上一天／下一天 -->
+    <nav class="day-pager" id="dayPager" aria-label="切換日期"></nav>
   </div>
 </main>
 
@@ -1115,7 +1153,22 @@ function renderDay(){
   hotelGrid.appendChild(hc);
   if(day.breakfast) hotelGrid.appendChild(chip(`<div class="breakfast-note">🍳 <b>早餐：</b>${day.breakfast}</div>`));
 
+  renderPager();
   if(window.Journal) Journal.onDay(day);
+}
+
+function renderPager(){
+  const pg = document.getElementById('dayPager'), i = currentDayIdx;
+  const prev = DAYS[i-1], next = DAYS[i+1];
+  let html = '';
+  if(prev) html += `<button class="pager-btn prev" type="button" data-go="${i-1}" aria-label="上一天：${prev.label}">
+      <span class="arrow">‹</span><span class="txt"><span class="k">上一天</span><span class="t"><i>${prev.date}</i>${prev.label}</span></span></button>`;
+  if(next) html += `<button class="pager-btn next" type="button" data-go="${i+1}">
+      <span class="txt"><span class="k">下一天 NEXT</span><span class="t"><i>${next.date} Dec</i>${next.label}</span><span class="s">${next.short}</span></span><span class="arrow">›</span></button>`;
+  else html += `<button class="pager-btn next home" type="button" data-go="0">
+      <span class="txt"><span class="k">旅程圓滿 🎄</span><span class="t">回到 Day 1</span></span><span class="arrow">↺</span></button>`;
+  pg.innerHTML = html;
+  pg.querySelectorAll('[data-go]').forEach(b=> b.onclick = ()=>{ currentDayIdx = +b.dataset.go; hideGuide(); renderAll(); });
 }
 
 function renderAll(){
