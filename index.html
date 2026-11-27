@@ -255,29 +255,82 @@ main{ max-width:1180px; margin:0 auto; padding: 22px 16px 70px;}
 
 /* ---------- MODAL ---------- */
 .modal-overlay{
-  position:fixed; inset:0; background:rgba(8,22,16,.62);
-  display:none; align-items:flex-start; justify-content:center;
-  z-index:999; padding: 20px; overflow-y:auto;
+  position:fixed; inset:0; background:rgba(8,22,16,.66);
+  -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px);
+  display:none; align-items:center; justify-content:center;
+  z-index:1200; padding:20px;
 }
-.modal-overlay.show{display:flex;}
+.modal-overlay.show{display:flex; animation:mfade .2s ease;}
+@keyframes mfade{from{opacity:0}to{opacity:1}}
+@keyframes mup{from{transform:translateY(28px);opacity:.4}to{transform:none;opacity:1}}
 .modal{
-  background: var(--panel); max-width: 760px; width:100%; border-radius: 22px; margin-top: 30px;
-  box-shadow: 0 30px 60px rgba(0,0,0,.4); overflow:hidden; border: 4px solid var(--gold);
+  position:relative; background:var(--panel); max-width:640px; width:100%;
+  max-height:calc(100dvh - 40px); display:flex; flex-direction:column;
+  border-radius:24px; overflow:hidden; box-shadow:0 30px 70px rgba(0,0,0,.45);
+  border:2px solid var(--gold); outline:5px solid rgba(201,162,74,.25); outline-offset:-9px;
+  animation:mup .28s cubic-bezier(.2,.8,.2,1);
 }
-.modal-img{width:100%; max-height:340px; object-fit:cover; display:block;}
-.modal-body{padding: 26px 28px 30px;}
-.modal-body h2{ font-family:var(--serif); font-size:1.75rem; color:var(--red-dark); margin:0 0 6px;}
-.modal-body .loc{ color:var(--ink-soft); font-size:1rem; margin-bottom:16px; }
-.modal-body p{font-size:1.1rem; margin: 0 0 14px; color:var(--ink);}
-.modal-body ul{ margin:0 0 14px; padding-left:1.3em; font-size:1.05rem; }
+.modal-scroll{ flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+.modal-hero{ position:relative; background:var(--red-dark); }
+.modal-img{ width:100%; aspect-ratio:16/10; max-height:300px; object-fit:cover; display:block; }
+.modal-hero::after{
+  content:""; position:absolute; left:0; right:0; bottom:0; height:46%;
+  background:linear-gradient(to top, rgba(15,42,31,.55), transparent); pointer-events:none;
+}
+.modal-hero.noimg{
+  height:76px;
+  background:
+    radial-gradient(circle at 12% 40%, rgba(255,255,255,.18) 0 2px, transparent 3px),
+    radial-gradient(circle at 34% 70%, rgba(255,255,255,.14) 0 2px, transparent 3px),
+    radial-gradient(circle at 58% 30%, rgba(255,255,255,.18) 0 2px, transparent 3px),
+    radial-gradient(circle at 82% 62%, rgba(255,255,255,.14) 0 2px, transparent 3px),
+    linear-gradient(135deg, var(--red), var(--red-dark));
+}
+.modal-hero.noimg::after{ display:none; }
+.modal-badge{
+  position:absolute; left:50%; bottom:-22px; transform:translateX(-50%); z-index:2;
+  width:44px; height:44px; border-radius:50%; display:grid; place-items:center;
+  background:var(--panel); border:2px solid var(--gold); font-size:1.3rem;
+  box-shadow:0 4px 12px rgba(0,0,0,.2);
+}
+.modal-body{ padding:34px 26px 22px; text-align:center; }
+.modal-eyebrow{
+  display:inline-block; font-size:.82rem; letter-spacing:.14em; font-weight:700;
+  color:var(--red); margin-bottom:6px;
+}
+.modal-eyebrow:empty{ display:none; }
+.modal-body h2{
+  font-family:var(--serif); font-size:1.6rem; line-height:1.35; color:var(--red-dark);
+  margin:0; font-weight:900; word-break:keep-all; overflow-wrap:anywhere;
+}
+.modal-de{ font-family:"Playfair Display",serif; font-style:italic; color:var(--jade); font-size:1.02rem; margin-top:4px; }
+.modal-de:empty{ display:none; }
+.modal-tags{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin:14px 0 0; }
+.modal-tags:empty{ display:none; }
+.modal-tags span{
+  background:#F7EBD0; border:1px solid #E2C88C; border-radius:999px;
+  padding:5px 14px; font-size:.86rem; font-weight:700; color:#7A5A16;
+}
+.modal-divider{ display:flex; align-items:center; gap:10px; color:var(--gold); margin:18px 0 14px; font-size:.9rem; }
+.modal-divider::before, .modal-divider::after{ content:""; flex:1; height:1px; background:linear-gradient(90deg, transparent, var(--gold), transparent); }
+#modalText{ text-align:left; }
+.modal-body p{ font-size:1.04rem; line-height:1.85; margin:0 0 12px; color:var(--ink); }
+.modal-body ul{ margin:0 0 14px; padding-left:1.3em; font-size:1.02rem; text-align:left; }
 .modal-body li{ margin-bottom:6px; }
-.modal-close{
-  position:sticky; top:0; float:right; background: var(--red); color:#fff; border:none;
-  width:44px; height:44px; border-radius:50%; font-size:1.4rem; cursor:pointer; margin:14px;
-  box-shadow:0 4px 10px rgba(0,0,0,.3);
+.modal-body .jr-modal{ text-align:left; }
+.modal-foot{
+  flex:0 0 auto; display:flex; align-items:center; gap:12px;
+  padding:10px 16px calc(10px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg, #FBF3E2, #F4E7CC); border-top:1px solid var(--line);
 }
-.modal-tags{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;}
-.modal-tags span{ background: var(--paper-deep); border:1px solid var(--line); border-radius:999px; padding:4px 12px; font-size:.9rem; color:var(--ink-soft); }
+.modal-close{
+  flex:0 0 auto; width:48px; height:48px; border-radius:50%; border:2px solid var(--gold-light);
+  background:var(--red); color:#fff; font-size:1.25rem; line-height:1; cursor:pointer;
+  display:grid; place-items:center; box-shadow:0 4px 12px rgba(126,26,38,.35);
+}
+ body.modal-open .acx-install, body.modal-open .jr-fab{ display:none !important; }
+.modal-close:active{ transform:scale(.94); }
+.modal-foot .foot-note{ flex:1; text-align:right; font-family:var(--script); font-size:1.5rem; color:var(--red); opacity:.8; white-space:nowrap; overflow:hidden; }
 
 /* ---------- 行前錦囊 ---------- */
 .guide{ display:none; }
@@ -316,7 +369,11 @@ footer .msg{ font-family:var(--script); font-size:2rem; color:var(--red); margin
   nav.day-nav{ position:static; }
   .day-btn{ min-width:92px; padding:7px 10px; }
   .day-heading h2{ font-size:1.4rem; }
-  .modal-body{ padding:20px 18px 24px; }
+  .modal-overlay{ align-items:flex-end; padding:0; }
+  .modal{ max-width:none; max-height:94dvh; border-radius:24px 24px 0 0; border-bottom:none; }
+  .modal-body{ padding:32px 20px 18px; }
+  .modal-body h2{ font-size:1.42rem; }
+  .modal-body p{ font-size:1rem; }
 }
 @media (prefers-reduced-motion: reduce){
   .garland .bulb{ animation:none; }
@@ -399,14 +456,24 @@ footer .msg{ font-family:var(--script); font-size:2rem; color:var(--red); margin
 
 <!-- Detail Modal -->
 <div class="modal-overlay" id="modalOverlay">
-  <div class="modal">
-    <button class="modal-close" id="modalClose" aria-label="關閉">✕</button>
-    <img class="modal-img" id="modalImg" src="" alt="" style="display:none;">
-    <div class="modal-body">
-      <h2 id="modalTitle"></h2>
-      <div class="loc" id="modalLoc"></div>
-      <div class="modal-tags" id="modalTags"></div>
-      <div id="modalText"></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-scroll" id="modalScroll">
+      <div class="modal-hero" id="modalHero">
+        <img class="modal-img" id="modalImg" src="" alt="">
+        <div class="modal-badge" id="modalBadge">🎄</div>
+      </div>
+      <div class="modal-body">
+        <div class="modal-eyebrow" id="modalLoc"></div>
+        <h2 id="modalTitle"></h2>
+        <div class="modal-de" id="modalDe"></div>
+        <div class="modal-tags" id="modalTags"></div>
+        <div class="modal-divider">❄ ✦ ❄</div>
+        <div id="modalText"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="modal-close" id="modalClose" aria-label="關閉">✕</button>
+      <span class="foot-note">Frohe Weihnachten</span>
     </div>
   </div>
 </div>
@@ -940,10 +1007,10 @@ function photoBlock(img, color){
 function plain(html){ const d=document.createElement('div'); d.innerHTML=html; return d.textContent; }
 
 function stopModal(s, idx){
-  openModal({title:s.name, loc:`${s.de?s.de+'　・　':''}第 ${idx+1} 站　・　${s.stay||''}`, text:s.desc, tags:[s.stay||'景點'], img:s.img});
+  openModal({title:s.name, de:s.de, loc:`第 ${idx+1} 站`, text:s.desc, tags:[s.stay||'景點'], img:s.img, badge:s.fly?'✈️':'📍'});
 }
 function xmasModal(x){
-  openModal({title:x.title, loc:x.de||'', text:x.desc + (x.when?`</p><p>🕯️ <b>${x.when}</b>`:''), tags:[x.kind==='market'?'聖誕市集':'聖誕小知識'], img:x.img});
+  openModal({title:x.title, de:x.de||'', loc:x.kind==='market'?'聖誕市集':'聖誕小知識', text:x.desc + (x.when?`</p><p>🕯️ <b>${x.when}</b>`:''), img:x.img, badge:x.kind==='market'?'🎄':'⭐'});
 }
 
 function renderDay(){
@@ -961,7 +1028,7 @@ function renderDay(){
   if(H.lat){
     L.marker([H.lat,H.lng], {icon: iconFor('hotel', '#2E5E86')}).addTo(markersLayer)
       .bindPopup(`<b>🏨 ${H.name}</b>`)
-      .on('click', ()=> openModal({title:H.name, loc:'今晚住宿', text:H.desc, tags:['飯店', H.note]}));
+      .on('click', ()=> openModal({title:H.name, loc:'今晚住宿', text:H.desc, tags:[H.note], badge:'🛏️'}));
     if(!H.skipBounds) bounds.push(L.latLng(H.lat,H.lng));
   }
   if(day.start){
@@ -974,7 +1041,7 @@ function renderDay(){
     if(m.lat==null) return;
     L.marker([m.lat,m.lng], {icon: iconFor('meal', '#2F6B45')}).addTo(markersLayer)
       .bindPopup(`<b>🍽️ ${m.type}：${m.name}</b>`)
-      .on('click', ()=> openModal({title:m.name, loc:m.type, text:m.desc, tags:[m.type]}));
+      .on('click', ()=> openModal({title:m.name, loc:m.type, text:m.desc, badge:'🍽️'}));
     bounds.push(L.latLng(m.lat,m.lng));
   });
   (day.xmas||[]).forEach(x=>{
@@ -1036,7 +1103,7 @@ function renderDay(){
   mealGrid.innerHTML='';
   day.meals.forEach(m=>{
     const c = chip(`<div class="card meal"><span class="kicker" style="--day-color:#2F6B45">${m.type}</span><h3>${m.name}</h3><p>${m.desc}</p></div>`);
-    c.onclick = ()=> openModal({title:m.name, loc:m.type, text:m.desc, tags:[m.type]});
+    c.onclick = ()=> openModal({title:m.name, loc:m.type, text:m.desc, badge:'🍽️'});
     mealGrid.appendChild(c);
   });
 
@@ -1044,7 +1111,7 @@ function renderDay(){
   const hotelGrid = document.getElementById('hotelGrid');
   hotelGrid.innerHTML='';
   const hc = chip(`<div class="card hotel"><span class="kicker" style="--day-color:#2E5E86">${H.lat?'住宿':'過夜'}</span><h3>${H.name}</h3><p>${H.note}</p><p style="margin-top:8px;">${H.desc}</p></div>`);
-  hc.onclick = ()=> openModal({title:H.name, loc:'今晚住宿', text:H.desc, tags:[H.note]});
+  hc.onclick = ()=> openModal({title:H.name, loc:'今晚住宿', text:H.desc, tags:[H.note], badge:'🛏️'});
   hotelGrid.appendChild(hc);
   if(day.breakfast) hotelGrid.appendChild(chip(`<div class="breakfast-note">🍳 <b>早餐：</b>${day.breakfast}</div>`));
 
@@ -1058,17 +1125,22 @@ function renderAll(){
 }
 
 /* ---------- MODAL ---------- */
-function openModal({title, loc, text, tags=[], img=null}){
+function openModal({title, loc, de='', text, tags=[], img=null, badge='🎄'}){
   document.getElementById('modalTitle').textContent = title;
   document.getElementById('modalLoc').textContent = loc || '';
+  document.getElementById('modalDe').textContent = de || '';
   document.getElementById('modalText').innerHTML = `<p>${text}</p>`;
   document.getElementById('modalTags').innerHTML = tags.filter(Boolean).map(t=>`<span>${t}</span>`).join('');
-  const mi = document.getElementById('modalImg');
-  if(img){ mi.src = img; mi.style.display='block'; } else { mi.removeAttribute('src'); mi.style.display='none'; }
+  document.getElementById('modalBadge').textContent = badge;
+  const mi = document.getElementById('modalImg'), hero = document.getElementById('modalHero');
+  if(img){ mi.src = img; mi.alt = title; mi.style.display='block'; hero.classList.remove('noimg'); }
+  else { mi.removeAttribute('src'); mi.style.display='none'; hero.classList.add('noimg'); }
+  document.getElementById('modalScroll').scrollTop = 0;
   document.getElementById('modalOverlay').classList.add('show');
+  document.body.style.overflow = 'hidden'; document.body.classList.add('modal-open');
   if(window.Journal) Journal.onModal(title);
 }
-function closeModal(){ document.getElementById('modalOverlay').classList.remove('show'); }
+function closeModal(){ document.getElementById('modalOverlay').classList.remove('show'); document.body.style.overflow = ''; document.body.classList.remove('modal-open'); }
 document.getElementById('modalClose').onclick = closeModal;
 document.getElementById('modalOverlay').addEventListener('click', e=>{ if(e.target.id==='modalOverlay') closeModal(); });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
