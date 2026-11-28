@@ -386,10 +386,36 @@ main{ max-width:1180px; margin:0 auto; padding: 22px 16px 70px;}
 .gblock th, .gblock td{ border-bottom:1px solid var(--line); padding:8px 6px; text-align:left; vertical-align:top; }
 .gblock th{ color:var(--red-dark); font-size:.88rem; white-space:nowrap; }
 .gblock .route-img{ border-radius:12px; border:2px solid var(--line); cursor:zoom-in; }
-.phrases{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; }
-.phrase{ background:var(--paper); border-radius:12px; padding:10px 14px; border:1px dashed var(--gold); }
-.phrase b{ display:block; color:var(--red-dark); font-family:"Playfair Display",serif; font-size:1.05rem; }
+.phrase-hint{ margin:-4px 0 12px; font-size:.92rem; color:var(--ink-soft); }
+.phrase-group{ margin:16px 0 8px; font-size:.86rem; font-weight:800; letter-spacing:.1em; color:var(--jade); }
+.phrase-group:first-child{ margin-top:0; }
+.phrases{ display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; }
+.phrase{
+  display:flex; align-items:center; gap:12px; width:100%; text-align:left; cursor:pointer; font-family:inherit; color:inherit;
+  background:var(--paper); border-radius:14px; padding:10px 12px; border:1px dashed var(--gold);
+  transition:background .15s ease, border-color .15s ease;
+}
+.phrase:active{ transform:scale(.98); }
+.phrase .say{
+  flex:0 0 auto; width:42px; height:42px; border-radius:50%; display:grid; place-items:center;
+  background:linear-gradient(160deg,var(--gold-light),var(--gold)); font-size:1.15rem; box-shadow:0 3px 8px rgba(201,162,74,.4);
+}
+.phrase .pt{ display:flex; flex-direction:column; min-width:0; }
+.phrase b{ display:block; color:var(--red-dark); font-family:"Playfair Display",serif; font-size:1.08rem; line-height:1.3; }
 .phrase span{ font-size:.9rem; color:var(--ink-soft); }
+.phrase.playing{ background:#FBEFD2; border-style:solid; border-color:var(--red); }
+.phrase.playing .say{ background:var(--red); color:#fff; animation:sayPulse 1s ease-in-out infinite; }
+@keyframes sayPulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(168,32,47,.45);} 50%{ box-shadow:0 0 0 8px rgba(168,32,47,0);} }
+.say-inline{
+  display:inline-flex; align-items:center; gap:6px; margin-top:8px; padding:5px 12px 5px 8px; border-radius:999px;
+  border:1px solid #E2C88C; background:#F7EBD0; color:#7A5A16; font-weight:700; font-size:.86rem; cursor:pointer; font-family:system-ui,-apple-system,"PingFang TC",sans-serif; font-style:normal;
+}
+.say-inline.playing{ background:var(--red); color:#fff; border-color:var(--red); }
+.modal-when{
+  display:flex; gap:10px; align-items:flex-start; margin:4px 0 12px; padding:12px 14px; border-radius:14px;
+  background:linear-gradient(135deg,#FFF6E0,#F7E6BF); border:1px solid #E2C88C; color:#5A4210; font-size:.98rem; line-height:1.65; font-weight:600;
+}
+.modal-when .ic{ font-size:1.2rem; line-height:1.4; }
 .gcols{ display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:18px; }
 .gcols .gblock{ margin-bottom:0; }
 
@@ -919,15 +945,9 @@ const GUIDE_HTML = `
   </ul>
 </div>
 <div class="gblock">
-  <h3>🗣️ 聖誕實用小句子</h3>
-  <div class="phrases">
-    <div class="phrase"><b>Frohe Weihnachten!</b><span>（德語）聖誕快樂！— 奧地利、德國</span></div>
-    <div class="phrase"><b>Veselé Vánoce!</b><span>（捷克語）聖誕快樂！讀音近「威謝雷 瓦諾采」</span></div>
-    <div class="phrase"><b>Danke schön</b><span>（德語）非常謝謝</span></div>
-    <div class="phrase"><b>Děkuji</b><span>（捷克語）謝謝，讀音近「傑庫伊」</span></div>
-    <div class="phrase"><b>Einen Glühwein, bitte</b><span>（德語）請給我一杯熱紅酒</span></div>
-    <div class="phrase"><b>Pfand zurück, bitte</b><span>（德語）請退我杯子押金</span></div>
-  </div>
+  <h3>🗣️ 常用德語・捷克語</h3>
+  <p class="phrase-hint">🔊 點一下就能聽發音，再點一次放慢速度。</p>
+  <div id="phraseList"></div>
 </div>
 <div class="gblock">
   <h3>🛡️ 安全守則</h3>
@@ -1048,7 +1068,7 @@ function stopModal(s, idx){
   openModal({title:s.name, de:s.de, loc:`第 ${idx+1} 站`, text:s.desc, tags:[s.stay||'景點'], img:s.img, badge:s.fly?'✈️':'📍'});
 }
 function xmasModal(x){
-  openModal({title:x.title, de:x.de||'', loc:x.kind==='market'?'聖誕市集':'聖誕小知識', text:x.desc + (x.when?`</p><p>🕯️ <b>${x.when}</b>`:''), img:x.img, badge:x.kind==='market'?'🎄':'⭐'});
+  openModal({title:x.title, de:x.de||'', sayLang:x.de?(/[ěščřžůňťďá]/i.test(x.de)?'cs':'de'):'', loc:x.kind==='market'?'聖誕市集':'聖誕小知識', text:x.desc, note:x.when||'', img:x.img, badge:x.kind==='market'?'🎄':'⭐'});
 }
 
 function renderDay(){
@@ -1178,11 +1198,13 @@ function renderAll(){
 }
 
 /* ---------- MODAL ---------- */
-function openModal({title, loc, de='', text, tags=[], img=null, badge='🎄'}){
+function openModal({title, loc, de='', text, tags=[], img=null, badge='🎄', note='', sayLang=''}){
   document.getElementById('modalTitle').textContent = title;
   document.getElementById('modalLoc').textContent = loc || '';
-  document.getElementById('modalDe').textContent = de || '';
-  document.getElementById('modalText').innerHTML = `<p>${text}</p>`;
+  document.getElementById('modalDe').innerHTML = de ? (sayLang
+      ? `${de}<br><button class="say-inline" type="button" data-say="${de.replace(/"/g,'&quot;')}" data-lang="${sayLang}">🔊 聽${sayLang==='cs'?'捷克語':'德語'}發音</button>`
+      : de) : '';
+  document.getElementById('modalText').innerHTML = `<p>${text}</p>` + (note ? `<div class="modal-when"><span class="ic">🕯️</span><span>${note}</span></div>` : '');
   document.getElementById('modalTags').innerHTML = tags.filter(Boolean).map(t=>`<span>${t}</span>`).join('');
   document.getElementById('modalBadge').textContent = badge;
   const mi = document.getElementById('modalImg'), hero = document.getElementById('modalHero');
@@ -1193,16 +1215,100 @@ function openModal({title, loc, de='', text, tags=[], img=null, badge='🎄'}){
   document.body.style.overflow = 'hidden'; document.body.classList.add('modal-open');
   if(window.Journal) Journal.onModal(title);
 }
-function closeModal(){ document.getElementById('modalOverlay').classList.remove('show'); document.body.style.overflow = ''; document.body.classList.remove('modal-open'); }
+function closeModal(){ if('speechSynthesis' in window) speechSynthesis.cancel(); document.getElementById('modalOverlay').classList.remove('show'); document.body.style.overflow = ''; document.body.classList.remove('modal-open'); }
 document.getElementById('modalClose').onclick = closeModal;
 document.getElementById('modalOverlay').addEventListener('click', e=>{ if(e.target.id==='modalOverlay') closeModal(); });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
 
 /* ---------- 行前錦囊 ---------- */
+/* ---------- 發音試聽（瀏覽器內建語音） ---------- */
+const PHRASES = [
+  {g:'🇦🇹 德語・打招呼', items:[
+    ['Grüß Gott!','您好（奧地利最常用）','de'],
+    ['Guten Morgen!','早安','de'],
+    ['Danke schön!','非常謝謝','de'],
+    ['Bitte.','請／不客氣','de'],
+    ['Entschuldigung!','不好意思／借過','de'],
+    ['Auf Wiedersehen!','再見','de'],
+  ]},
+  {g:'🎄 德語・聖誕市集', items:[
+    ['Frohe Weihnachten!','聖誕快樂！','de'],
+    ['Einen Glühwein, bitte.','請給我一杯熱紅酒','de'],
+    ['Einen Kinderpunsch, bitte.','請給我一杯兒童熱果汁（無酒精）','de'],
+    ['Pfand zurück, bitte.','請退我杯子押金','de'],
+    ['Was kostet das?','這個多少錢？','de'],
+    ['Prost!','乾杯！','de'],
+  ]},
+  {g:'🍽️ 德語・吃飯與求助', items:[
+    ['Die Rechnung, bitte.','麻煩結帳','de'],
+    ['Wasser ohne Kohlensäure, bitte.','請給我不含氣泡的水','de'],
+    ['Wo ist die Toilette?','廁所在哪裡？','de'],
+    ['Ich spreche kein Deutsch.','我不會說德語','de'],
+    ['Hilfe!','救命！','de'],
+  ]},
+  {g:'🇨🇿 捷克語', items:[
+    ['Dobrý den!','您好，讀音近「多布里 登」','cs'],
+    ['Děkuji.','謝謝，讀音近「傑庫伊」','cs'],
+    ['Veselé Vánoce!','聖誕快樂！讀音近「威謝雷 瓦諾采」','cs'],
+    ['Na zdraví!','乾杯！讀音近「那 茲德拉維」','cs'],
+    ['Účet, prosím.','麻煩結帳','cs'],
+  ]},
+];
+function renderPhrases(){
+  const box = document.getElementById('phraseList'); if(!box) return;
+  box.innerHTML = PHRASES.map(g=>`<div class="phrase-group">${g.g}</div><div class="phrases">${
+    g.items.map(([t,zh,l])=>`<button class="phrase" type="button" data-say="${t}" data-lang="${l}"><span class="say">🔊</span><span class="pt"><b>${t}</b><span>${zh}</span></span></button>`).join('')
+  }</div>`).join('');
+}
+const LANG_TAG = {de:'de-AT', cs:'cs-CZ'};
+let sayLast = {text:'', at:0, slow:false};
+function pickVoice(lang){
+  const vs = speechSynthesis.getVoices();
+  const pref = lang==='de' ? ['de-AT','de-DE','de'] : ['cs-CZ','cs'];
+  for(const p of pref){ const v = vs.find(v=>v.lang.replace('_','-').toLowerCase().startsWith(p.toLowerCase())); if(v) return v; }
+  return null;
+}
+function speak(text, lang, el){
+  if(!('speechSynthesis' in window)){ sayToast('這支手機的瀏覽器不支援語音播放'); return; }
+  const now = Date.now();
+  const again = sayLast.text===text && now - sayLast.at < 8000;
+  const slow = again ? !sayLast.slow : false;
+  sayLast = {text, at:now, slow};
+  speechSynthesis.cancel();
+  document.querySelectorAll('.playing').forEach(x=>x.classList.remove('playing'));
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = LANG_TAG[lang] || lang;
+  const v = pickVoice(lang); if(v) u.voice = v;
+  u.rate = slow ? 0.55 : 0.9;
+  if(el){ el.classList.add('playing'); }
+  const done = ()=> el && el.classList.remove('playing');
+  u.onend = done;
+  u.onerror = e=>{ done(); if(e.error!=='canceled' && e.error!=='interrupted') sayToast(noVoiceMsg(lang)); };
+  if(!v && speechSynthesis.getVoices().length) sayToast(noVoiceMsg(lang) );
+  else if(slow) sayToast('🐢 慢速播放');
+  speechSynthesis.speak(u);
+}
+function noVoiceMsg(lang){
+  return `手機裡沒有${lang==='cs'?'捷克語':'德語'}語音：可到手機「設定 → 文字轉語音」下載${lang==='cs'?'捷克語':'德語'}語音包`;
+}
+let sayToastTimer;
+function sayToast(msg){
+  let t = document.getElementById('sayToast');
+  if(!t){ t = document.createElement('div'); t.id='sayToast'; t.className='jr-toast'; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(sayToastTimer); sayToastTimer = setTimeout(()=>t.classList.remove('show'), 2600);
+}
+if('speechSynthesis' in window){ speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = ()=>speechSynthesis.getVoices(); }
+document.addEventListener('click', e=>{
+  const b = e.target.closest('[data-say]'); if(!b) return;
+  speak(b.dataset.say, b.dataset.lang, b);
+});
+
 function showGuide(scrollToRoute){
   const gv = document.getElementById('guideView');
   if(!document.getElementById('guideBody').innerHTML){
     document.getElementById('guideBody').innerHTML = GUIDE_HTML;
+    renderPhrases();
     document.getElementById('routeImg').onclick = ()=> openModal({title:'十日路線總覽', loc:'直飛維也納．五星奧捷 10 日', text:'維也納進出，一路經過捷克與奧地利，第 6 天還會短暫進入德國巴伐利亞的國王湖。', img:IMG.routemap});
   }
   gv.classList.add('show');
