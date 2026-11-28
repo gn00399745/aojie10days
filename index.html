@@ -1215,7 +1215,7 @@ function openModal({title, loc, de='', text, tags=[], img=null, badge='🎄', no
   document.body.style.overflow = 'hidden'; document.body.classList.add('modal-open');
   if(window.Journal) Journal.onModal(title);
 }
-function closeModal(){ if('speechSynthesis' in window) speechSynthesis.cancel(); document.getElementById('modalOverlay').classList.remove('show'); document.body.style.overflow = ''; document.body.classList.remove('modal-open'); }
+function closeModal(){ stopSay(); document.getElementById('modalOverlay').classList.remove('show'); document.body.style.overflow = ''; document.body.classList.remove('modal-open'); }
 document.getElementById('modalClose').onclick = closeModal;
 document.getElementById('modalOverlay').addEventListener('click', e=>{ if(e.target.id==='modalOverlay') closeModal(); });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
@@ -1260,32 +1260,46 @@ function renderPhrases(){
     g.items.map(([t,zh,l])=>`<button class="phrase" type="button" data-say="${t}" data-lang="${l}"><span class="say">🔊</span><span class="pt"><b>${t}</b><span>${zh}</span></span></button>`).join('')
   }</div>`).join('');
 }
-const LANG_TAG = {de:'de-AT', cs:'cs-CZ'};
+const LANG_TAG = {de:'de-DE', cs:'cs-CZ'};
 let sayLast = {text:'', at:0, slow:false};
+const sayAudio = new Audio(); sayAudio.preload = 'auto';
+function saySlug(t){
+  return t.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+}
 function pickVoice(lang){
   const vs = speechSynthesis.getVoices();
-  const pref = lang==='de' ? ['de-AT','de-DE','de'] : ['cs-CZ','cs'];
+  const pref = lang==='de' ? ['de-DE','de-AT','de'] : ['cs-CZ','cs'];
   for(const p of pref){ const v = vs.find(v=>v.lang.replace('_','-').toLowerCase().startsWith(p.toLowerCase())); if(v) return v; }
   return null;
 }
+function stopSay(){
+  try{ sayAudio.pause(); }catch(e){}
+  if('speechSynthesis' in window) speechSynthesis.cancel();
+  document.querySelectorAll('.playing').forEach(x=>x.classList.remove('playing'));
+}
+/* 先播放預錄的母語發音檔（audio/*.mp3）；找不到檔案才退回手機內建語音 */
 function speak(text, lang, el){
-  if(!('speechSynthesis' in window)){ sayToast('這支手機的瀏覽器不支援語音播放'); return; }
   const now = Date.now();
   const again = sayLast.text===text && now - sayLast.at < 8000;
   const slow = again ? !sayLast.slow : false;
   sayLast = {text, at:now, slow};
-  speechSynthesis.cancel();
-  document.querySelectorAll('.playing').forEach(x=>x.classList.remove('playing'));
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = LANG_TAG[lang] || lang;
-  const v = pickVoice(lang); if(v) u.voice = v;
-  u.rate = slow ? 0.55 : 0.9;
-  if(el){ el.classList.add('playing'); }
+  stopSay();
+  if(el) el.classList.add('playing');
   const done = ()=> el && el.classList.remove('playing');
-  u.onend = done;
-  u.onerror = e=>{ done(); if(e.error!=='canceled' && e.error!=='interrupted') sayToast(noVoiceMsg(lang)); };
-  if(!v && speechSynthesis.getVoices().length) sayToast(noVoiceMsg(lang) );
-  else if(slow) sayToast('🐢 慢速播放');
+  if(slow) sayToast('🐢 慢速播放');
+  sayAudio.onended = done;
+  sayAudio.onerror = ()=>{ ttsSpeak(text, lang, slow, done); };
+  sayAudio.src = `audio/${saySlug(text)}${slow?'-slow':''}.mp3`;
+  const pr = sayAudio.play();
+  if(pr && pr.catch) pr.catch(err=>{ if(err && err.name==='NotAllowedError'){ done(); } });
+}
+function ttsSpeak(text, lang, slow, done){
+  if(!('speechSynthesis' in window)){ done(); sayToast('這支手機的瀏覽器不支援語音播放'); return; }
+  const v = pickVoice(lang);
+  if(!v){ done(); sayToast(noVoiceMsg(lang)); return; }
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = LANG_TAG[lang]; u.voice = v; u.rate = slow ? 0.55 : 0.9;
+  u.onend = done; u.onerror = done;
   speechSynthesis.speak(u);
 }
 function noVoiceMsg(lang){
