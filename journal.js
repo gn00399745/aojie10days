@@ -249,7 +249,7 @@
     var items = files.map(function (f) { return { file: f, url: URL.createObjectURL(f), taken: null }; });
     var st = { day: p && p.day ? p.day : curDay().id, place: p && p.place ? p.place : '', auto: false, autoDays: null };
     var html = '<div class="jr-previews" data-k="prev"></div>' + pickerHTML('拍攝者') +
-      '<div class="jr-label">照片說明（可不填）</div><textarea class="jr-textarea" data-k="note" placeholder="這組照片想說的話：天氣、心情、好吃的…"></textarea><div class="jr-hint">一次選多張時，說明只會記一次</div>' +
+      '<div class="jr-label">照片說明（可不填）</div><textarea class="jr-textarea" data-k="note" placeholder="這組照片想說的話：天氣、心情、好吃的…">' + esc(p && p.note ? p.note : '') + '</textarea><div class="jr-hint">一次選多張時，說明只會記一次</div>' +
       '<div class="jr-actions"><button class="jr-btn primary" data-k="save" type="button">儲存</button></div>' +
       '<div class="jr-hint" style="text-align:center;margin-top:10px;">照片以原始畫質保存在這支手機的瀏覽器裡</div>';
     var sheet = openSheet('新增照片', html, function () { items.forEach(function (it) { URL.revokeObjectURL(it.url); }); });
@@ -821,6 +821,7 @@
     render();
     var ov = document.getElementById('modalOverlay');
     if (ov && ov.classList.contains('show')) { var t = document.getElementById('modalTitle'); if (t) onModal(t.textContent); }
+    if (typeof window.onJournalChange === 'function') { try { window.onJournalChange(); } catch (e) {} }
   }
   function init() {
     mount = document.getElementById('journalMount');
@@ -835,7 +836,12 @@
   }
   window.Journal = {
     onDay: function () { if (selecting) { selecting = false; selected = {}; } render(); },
-    onModal: function (t) { try { onModal(t); } catch (e) {} }
+    onModal: function (t) { try { onModal(t); } catch (e) {} },
+    // 從「必看文物」直接新增照片：記在目前這一天、這個景點，說明預先填上文物名稱
+    addPhoto: function (p) { pickPhotos({ day: curDay().id, place: p.place, note: p.note || '' }); },
+    countPhotos: function (place, notePrefix) {
+      return ALL.filter(function (r) { return isPhoto(r) && r.place === place && String(r.note || '').indexOf(notePrefix) === 0; }).length;
+    }
   };
   init();
 })();

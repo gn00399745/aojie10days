@@ -316,6 +316,15 @@ main{ max-width:1180px; margin:0 auto; padding: 22px 16px 70px;}
 }
 .info-relics li::before{ content:"✦"; position:absolute; left:14px; top:10px; color:var(--gold); }
 .info-relics b{ color:var(--red-dark); }
+.relic-acts{ display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.relic-btn{
+  display:inline-flex; align-items:center; gap:5px; padding:7px 12px; border-radius:999px; font-size:.86rem; font-weight:800;
+  text-decoration:none; cursor:pointer; font-family:inherit; line-height:1.2; min-height:36px;
+}
+.relic-btn small{ font-size:.72rem; font-weight:700; opacity:.7; margin-left:2px; }
+.relic-btn.wiki{ background:#fff; color:#3A3A3A; border:1px solid #D9CBA8; }
+.relic-btn.shot{ background:linear-gradient(160deg,var(--gold-light),var(--gold)); color:#3A0D12; border:none; }
+.relic-btn .cnt{ font-weight:700; }
 .photo-spots{ display:grid; gap:10px; }
 .photo-spot{
   display:flex; align-items:center; gap:12px; text-decoration:none; color:var(--ink);
@@ -1256,11 +1265,36 @@ function gmapsSee(nav){
 function cardNav(nav){
   return nav ? `<a class="card-nav" href="${gmapsDir(nav)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">🧭 Google 導航</a>` : '';
 }
+function relicName(x){ const m = x.match(/<b>(.*?)<\/b>/); return m ? m[1] : ''; }
+function wikiURL(w){
+  if(!w) return '';
+  const [lang, ...rest] = w.split(':'); const t = encodeURIComponent(rest.join(':').replace(/ /g,'_'));
+  return lang==='zh' ? `https://zh.wikipedia.org/zh-tw/${t}` : `https://en.wikipedia.org/wiki/${t}`;
+}
+function relicHTML(x, info){
+  const name = relicName(x), w = (window.RELIC_WIKI||{})[name];
+  const wiki = w ? `<a class="relic-btn wiki" href="${wikiURL(w)}" target="_blank" rel="noopener">📖 維基百科${w.startsWith('en:')?'<small>英文</small>':''}</a>` : '';
+  const photo = info.noPhoto ? '' : `<button class="relic-btn shot" type="button" data-relic="${name.replace(/"/g,'&quot;')}">📷 拍照記錄<span class="cnt" data-relic-cnt="${name.replace(/"/g,'&quot;')}"></span></button>`;
+  return `<li>${x}${wiki||photo?`<div class="relic-acts">${wiki}${photo}</div>`:''}</li>`;
+}
+function updateRelicCounts(){
+  if(!window.Journal || !Journal.countPhotos) return;
+  const place = document.getElementById('modalTitle').textContent;
+  document.querySelectorAll('[data-relic-cnt]').forEach(el=>{
+    const n = Journal.countPhotos(place, `【${el.dataset.relicCnt}】`);
+    el.textContent = n ? `・已拍 ${n}` : '';
+  });
+}
+window.onJournalChange = updateRelicCounts;
+document.addEventListener('click', e=>{
+  const b = e.target.closest('[data-relic]'); if(!b || !window.Journal || !Journal.addPhoto) return;
+  Journal.addPhoto({place: document.getElementById('modalTitle').textContent, note:`【${b.dataset.relic}】`});
+});
 function infoHTML(info){
   if(!info) return '';
   let h = '';
   if(info.h) h += `<div class="info-sec"><h4>🏛️ 歷史與文化</h4><p>${info.h}</p></div>`;
-  if(info.r && info.r.length) h += `<div class="info-sec"><h4>💎 必看文物與亮點</h4><ul class="info-relics">${info.r.map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
+  if(info.r && info.r.length) h += `<div class="info-sec"><h4>💎 必看文物與亮點</h4><ul class="info-relics">${info.r.map(x=>relicHTML(x, info)).join('')}</ul></div>`;
   if(info.p && info.p.length) h += `<div class="info-sec"><h4>📸 最佳拍攝點</h4><div class="photo-spots">${
     info.p.map(([n,q,tip])=>`<a class="photo-spot" href="${gmapsSee({q})}" target="_blank" rel="noopener"><span class="ic">📷</span><span class="tx"><b>${n}</b><span class="tip">${tip}</span></span><span class="go">地圖 ›</span></a>`).join('')
   }</div></div>`;
@@ -1278,6 +1312,7 @@ function openModal({title, loc, de='', text, tags=[], img=null, badge='🎄', no
   document.getElementById('modalNav').innerHTML = nav
     ? `<a class="nav-btn go" href="${gmapsDir(nav)}" target="_blank" rel="noopener">🧭 Google 導航</a><a class="nav-btn see" href="${gmapsSee(nav)}" target="_blank" rel="noopener">📍 在地圖上看</a>` : '';
   document.getElementById('modalInfo').innerHTML = infoHTML(info);
+  setTimeout(updateRelicCounts, 0);
   const mi = document.getElementById('modalImg'), hero = document.getElementById('modalHero');
   if(img){ mi.src = img; mi.alt = title; mi.style.display='block'; hero.classList.remove('noimg'); }
   else { mi.removeAttribute('src'); mi.style.display='none'; hero.classList.add('noimg'); }
