@@ -288,6 +288,45 @@ main{ max-width:1180px; margin:0 auto; padding: 22px 16px 70px;}
 }
 .pager-btn.next.home{ background:linear-gradient(135deg, var(--pine), var(--pine-deep)); box-shadow:0 10px 24px rgba(15,42,31,.3); }
 
+/* ---------- Google 地圖導航 ---------- */
+.nav-row{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:16px 0 0; }
+.nav-row:empty{ display:none; }
+.nav-btn{
+  display:inline-flex; align-items:center; gap:8px; text-decoration:none; font-weight:800; font-size:1rem;
+  padding:11px 18px; border-radius:999px; min-height:46px;
+}
+.nav-btn.go{ background:linear-gradient(135deg,#2F6B45,#1D4A2E); color:#fff; border:2px solid var(--gold-light); box-shadow:0 6px 14px rgba(29,74,46,.3); }
+.nav-btn.see{ background:var(--panel); color:var(--pine); border:2px solid var(--line); }
+.card-nav{
+  display:inline-flex; align-items:center; gap:6px; margin-top:12px; padding:7px 14px; border-radius:999px;
+  background:#EAF2EC; color:#1D4A2E; border:1px solid #BFD6C6; font-weight:800; font-size:.9rem; text-decoration:none;
+}
+.xcard .card-nav{ background:rgba(255,255,255,.14); color:#fff; border-color:rgba(255,255,255,.35); }
+/* ---------- 景點深度介紹 ---------- */
+.info-sec{ text-align:left; margin:20px 0 0; }
+.info-sec h4{
+  display:flex; align-items:center; gap:8px; margin:0 0 10px; font-family:var(--serif); font-size:1.12rem; color:var(--red-dark);
+}
+.info-sec h4::after{ content:""; flex:1; height:1px; background:linear-gradient(90deg,var(--gold),transparent); }
+.info-sec p{ margin:0; }
+.modal-body .info-relics, .info-relics{ list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+.info-relics li{
+  margin:0; padding:10px 12px 10px 38px; position:relative; border-radius:12px; background:#FBF4E4; border:1px solid #EEDDB6;
+  font-size:.98rem; line-height:1.65;
+}
+.info-relics li::before{ content:"✦"; position:absolute; left:14px; top:10px; color:var(--gold); }
+.info-relics b{ color:var(--red-dark); }
+.photo-spots{ display:grid; gap:10px; }
+.photo-spot{
+  display:flex; align-items:center; gap:12px; text-decoration:none; color:var(--ink);
+  padding:12px 14px; border-radius:14px; background:linear-gradient(135deg,#F2F7F3,#E6EFE8); border:1px solid #C9DDCF;
+}
+.photo-spot .ic{ flex:0 0 auto; width:42px; height:42px; border-radius:50%; display:grid; place-items:center; background:#1D4A2E; color:#fff; font-size:1.2rem; }
+.photo-spot .tx{ flex:1; min-width:0; display:flex; flex-direction:column; }
+.photo-spot b{ font-size:1rem; color:#1D4A2E; }
+.photo-spot span.tip{ font-size:.9rem; color:var(--ink-soft); line-height:1.55; }
+.photo-spot .go{ flex:0 0 auto; font-size:.82rem; font-weight:800; color:#1D4A2E; white-space:nowrap; }
+
 /* ---------- MODAL ---------- */
 .modal-overlay{
   position:fixed; inset:0; background:rgba(8,22,16,.66);
@@ -531,8 +570,10 @@ footer .msg{ font-family:var(--script); font-size:2rem; color:var(--red); margin
         <h2 id="modalTitle"></h2>
         <div class="modal-de" id="modalDe"></div>
         <div class="modal-tags" id="modalTags"></div>
+        <div class="nav-row" id="modalNav"></div>
         <div class="modal-divider">❄ ✦ ❄</div>
         <div id="modalText"></div>
+        <div id="modalInfo"></div>
       </div>
     </div>
     <div class="modal-foot">
@@ -545,6 +586,7 @@ footer .msg{ font-family:var(--script); font-size:2rem; color:var(--red); margin
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-routing-machine/3.2.12/leaflet-routing-machine.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-polylinedecorator/1.6.0/leaflet.polylineDecorator.js"></script>
+<script src="stops-info.js"></script>
 <script>
 /* =========================================================
    照片：出自旅行社說明會 PDF 的照片＋Wikimedia Commons 公共授權照片（已存在 images/）
@@ -1064,11 +1106,13 @@ function photoBlock(img, color){
 }
 function plain(html){ const d=document.createElement('div'); d.innerHTML=html; return d.textContent; }
 
+function stopNav(s){ return s.lat!=null ? {lat:s.lat, lng:s.lng} : null; }
+function hotelNav(H){ return H.lat ? {q:H.name.replace(/（.*?）/g,'')} : null; }
 function stopModal(s, idx){
-  openModal({title:s.name, de:s.de, loc:`第 ${idx+1} 站`, text:s.desc, tags:[s.stay||'景點'], img:s.img, badge:s.fly?'✈️':'📍'});
+  openModal({title:s.name, de:s.de, loc:`第 ${idx+1} 站`, text:s.desc, tags:[s.stay||'景點'], img:s.img, badge:s.fly?'✈️':'📍', nav:stopNav(s), info:(window.STOP_INFO||{})[s.name]});
 }
 function xmasModal(x){
-  openModal({title:x.title, de:x.de||'', sayLang:x.de?(/[ěščřžůňťďá]/i.test(x.de)?'cs':'de'):'', loc:x.kind==='market'?'聖誕市集':'聖誕小知識', text:x.desc, note:x.when||'', img:x.img, badge:x.kind==='market'?'🎄':'⭐'});
+  openModal({title:x.title, de:x.de||'', sayLang:x.de?(/[ěščřžůňťďá]/i.test(x.de)?'cs':'de'):'', loc:x.kind==='market'?'聖誕市集':'聖誕小知識', text:x.desc, note:x.when||'', img:x.img, badge:x.kind==='market'?'🎄':'⭐', nav:x.lat!=null?{lat:x.lat,lng:x.lng}:null});
 }
 
 function renderDay(){
@@ -1086,7 +1130,7 @@ function renderDay(){
   if(H.lat){
     L.marker([H.lat,H.lng], {icon: iconFor('hotel', '#2E5E86')}).addTo(markersLayer)
       .bindPopup(`<b>🏨 ${H.name}</b>`)
-      .on('click', ()=> openModal({title:H.name, loc:'今晚住宿', text:H.desc, tags:[H.note], badge:'🛏️'}));
+      .on('click', ()=> openModal({title:H.name, loc:'今晚住宿', text:H.desc, tags:[H.note], badge:'🛏️', nav:hotelNav(H)}));
     if(!H.skipBounds) bounds.push(L.latLng(H.lat,H.lng));
   }
   if(day.start){
@@ -1099,7 +1143,7 @@ function renderDay(){
     if(m.lat==null) return;
     L.marker([m.lat,m.lng], {icon: iconFor('meal', '#2F6B45')}).addTo(markersLayer)
       .bindPopup(`<b>🍽️ ${m.type}：${m.name}</b>`)
-      .on('click', ()=> openModal({title:m.name, loc:m.type, text:m.desc, badge:'🍽️'}));
+      .on('click', ()=> openModal({title:m.name, loc:m.type, text:m.desc, badge:'🍽️', nav:m.lat!=null?{lat:m.lat,lng:m.lng}:null}));
     bounds.push(L.latLng(m.lat,m.lng));
   });
   (day.xmas||[]).forEach(x=>{
@@ -1132,6 +1176,7 @@ function renderDay(){
       <span class="kicker" style="--day-color:${day.color}">景點</span>${s.stay?`<span class="kicker" style="--day-color:#8A6A2A">${s.stay}</span>`:''}
       <h3>${s.name}${s.de?`<span class="de">${s.de}</span>`:''}</h3>
       <p>${plain(s.desc).slice(0,56)}…</p>
+      ${cardNav(stopNav(s))}
     </div>`);
     c.onclick = ()=> stopModal(s, idx);
     stopGrid.appendChild(c);
@@ -1151,6 +1196,7 @@ function renderDay(){
         <h3>${x.title}</h3>
         <p>${plain(x.desc).slice(0,64)}…</p>
         ${x.when?`<div class="when">🕯️ ${x.when}</div>`:''}
+        ${cardNav(x.lat!=null?{lat:x.lat,lng:x.lng}:null)}
       </div></div>`);
     c.onclick = ()=> xmasModal(x);
     xg.appendChild(c);
@@ -1161,15 +1207,15 @@ function renderDay(){
   mealGrid.innerHTML='';
   day.meals.forEach(m=>{
     const c = chip(`<div class="card meal"><span class="kicker" style="--day-color:#2F6B45">${m.type}</span><h3>${m.name}</h3><p>${m.desc}</p></div>`);
-    c.onclick = ()=> openModal({title:m.name, loc:m.type, text:m.desc, badge:'🍽️'});
+    c.onclick = ()=> openModal({title:m.name, loc:m.type, text:m.desc, badge:'🍽️', nav:m.lat!=null?{lat:m.lat,lng:m.lng}:null});
     mealGrid.appendChild(c);
   });
 
   // ---- hotel ----
   const hotelGrid = document.getElementById('hotelGrid');
   hotelGrid.innerHTML='';
-  const hc = chip(`<div class="card hotel"><span class="kicker" style="--day-color:#2E5E86">${H.lat?'住宿':'過夜'}</span><h3>${H.name}</h3><p>${H.note}</p><p style="margin-top:8px;">${H.desc}</p></div>`);
-  hc.onclick = ()=> openModal({title:H.name, loc:'今晚住宿', text:H.desc, tags:[H.note], badge:'🛏️'});
+  const hc = chip(`<div class="card hotel"><span class="kicker" style="--day-color:#2E5E86">${H.lat?'住宿':'過夜'}</span><h3>${H.name}</h3><p>${H.note}</p><p style="margin-top:8px;">${H.desc}</p>${cardNav(hotelNav(H))}</div>`);
+  hc.onclick = ()=> openModal({title:H.name, loc:'今晚住宿', text:H.desc, tags:[H.note], badge:'🛏️', nav:hotelNav(H)});
   hotelGrid.appendChild(hc);
   if(day.breakfast) hotelGrid.appendChild(chip(`<div class="breakfast-note">🍳 <b>早餐：</b>${day.breakfast}</div>`));
 
@@ -1198,7 +1244,29 @@ function renderAll(){
 }
 
 /* ---------- MODAL ---------- */
-function openModal({title, loc, de='', text, tags=[], img=null, badge='🎄', note='', sayLang=''}){
+/* ---------- Google 地圖 ---------- */
+function gmapsDir(nav){
+  const dest = nav.q ? encodeURIComponent(nav.q) : `${nav.lat},${nav.lng}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${dest}`;
+}
+function gmapsSee(nav){
+  const q = nav.q ? encodeURIComponent(nav.q) : `${nav.lat},${nav.lng}`;
+  return `https://www.google.com/maps/search/?api=1&query=${q}`;
+}
+function cardNav(nav){
+  return nav ? `<a class="card-nav" href="${gmapsDir(nav)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">🧭 Google 導航</a>` : '';
+}
+function infoHTML(info){
+  if(!info) return '';
+  let h = '';
+  if(info.h) h += `<div class="info-sec"><h4>🏛️ 歷史與文化</h4><p>${info.h}</p></div>`;
+  if(info.r && info.r.length) h += `<div class="info-sec"><h4>💎 必看文物與亮點</h4><ul class="info-relics">${info.r.map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
+  if(info.p && info.p.length) h += `<div class="info-sec"><h4>📸 最佳拍攝點</h4><div class="photo-spots">${
+    info.p.map(([n,q,tip])=>`<a class="photo-spot" href="${gmapsSee({q})}" target="_blank" rel="noopener"><span class="ic">📷</span><span class="tx"><b>${n}</b><span class="tip">${tip}</span></span><span class="go">地圖 ›</span></a>`).join('')
+  }</div></div>`;
+  return h;
+}
+function openModal({title, loc, de='', text, tags=[], img=null, badge='🎄', note='', sayLang='', nav=null, info=null}){
   document.getElementById('modalTitle').textContent = title;
   document.getElementById('modalLoc').textContent = loc || '';
   document.getElementById('modalDe').innerHTML = de ? (sayLang
@@ -1207,6 +1275,9 @@ function openModal({title, loc, de='', text, tags=[], img=null, badge='🎄', no
   document.getElementById('modalText').innerHTML = `<p>${text}</p>` + (note ? `<div class="modal-when"><span class="ic">🕯️</span><span>${note}</span></div>` : '');
   document.getElementById('modalTags').innerHTML = tags.filter(Boolean).map(t=>`<span>${t}</span>`).join('');
   document.getElementById('modalBadge').textContent = badge;
+  document.getElementById('modalNav').innerHTML = nav
+    ? `<a class="nav-btn go" href="${gmapsDir(nav)}" target="_blank" rel="noopener">🧭 Google 導航</a><a class="nav-btn see" href="${gmapsSee(nav)}" target="_blank" rel="noopener">📍 在地圖上看</a>` : '';
+  document.getElementById('modalInfo').innerHTML = infoHTML(info);
   const mi = document.getElementById('modalImg'), hero = document.getElementById('modalHero');
   if(img){ mi.src = img; mi.alt = title; mi.style.display='block'; hero.classList.remove('noimg'); }
   else { mi.removeAttribute('src'); mi.style.display='none'; hero.classList.add('noimg'); }
