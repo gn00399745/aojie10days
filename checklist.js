@@ -57,7 +57,7 @@ window.CHECKLIST = [
     ['防狼噴霧不帶上飛機',''],
     ['台幣現金 ≤10 萬、外幣 ≤等值 1 萬美元','超過要申報'],
   ]},
-  {id:'buy', t:'🎁 紀念品清單', note:'同一家店買到約 €75（奧地利）或 CZK 2,000（捷克）以上可以退稅，結帳時請店家開退稅單。酒類回台注意免稅額。', items:[
+  {id:'buy', t:'🎁 紀念品清單', note:'同一家店買到約 €75（奧地利）或 CZK 2,000（捷克）以上可以退稅，結帳時請店家開退稅單。酒類回台注意免稅額。<a href="#souvenirBlock" onclick="document.getElementById(\'souvenirBlock\').scrollIntoView({behavior:\'smooth\'});return false">看照片圖鑑 ↓</a>', items:[
     ['🇦🇹 莫札特巧克力球',''],
     ['🇦🇹 Manner 威化餅',''],
     ['🇦🇹 薩赫蛋糕（木盒裝）',''],

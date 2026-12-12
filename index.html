@@ -498,6 +498,43 @@ main{ max-width:1180px; margin:0 auto; padding: 22px 16px 70px;}
 .ck-list input:checked ~ .ck-txt small{ opacity:.6; }
 .ck-done-msg{ display:none; text-align:center; font-family:var(--serif); font-size:1.25rem; color:var(--jade); margin-top:8px; }
 .ck-alldone .ck-done-msg{ display:block; }
+/* ---------- 紀念品圖鑑 ---------- */
+.sv-intro{ margin:-2px 0 6px; font-size:.9rem; color:var(--ink-soft); }
+.sv-likes{ font-weight:800; color:var(--red); }
+.sv-group{ margin:18px 0 10px; font-size:.95rem; font-weight:800; letter-spacing:.06em; color:var(--jade); }
+.sv-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
+.sv-card{ display:flex; gap:12px; background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:10px; }
+.sv-img{ flex:0 0 108px; width:108px; height:108px; border-radius:10px; overflow:hidden; padding:0; border:0; cursor:zoom-in; background:#EFE4CC; }
+.sv-img img{ width:100%; height:100%; object-fit:cover; display:block; }
+.sv-emoji{ display:grid; place-items:center; font-size:2.6rem; cursor:default; background:linear-gradient(150deg,#FBF1DA,#EED9AE); }
+.sv-body{ min-width:0; flex:1; }
+.sv-body h4{ margin:0; font-size:1.05rem; color:var(--red-dark); }
+.sv-local{ font-family:"Playfair Display",serif; font-style:italic; font-size:.86rem; color:var(--gold); margin-bottom:4px; }
+.sv-body p{ margin:0 0 6px; font-size:.9rem; line-height:1.6; }
+.sv-where{ font-size:.82rem; color:var(--pine); font-weight:700; margin-bottom:8px; }
+.sv-acts{ display:flex; flex-wrap:wrap; gap:6px; }
+.sv-btn{ display:inline-flex; align-items:center; padding:5px 10px; border-radius:999px; font-size:.8rem; font-weight:700; border:1px solid #E2C88C; background:#F7EBD0; color:#7A5A16; text-decoration:none; cursor:pointer; font-family:inherit; }
+.sv-like.on{ background:var(--red); border-color:var(--red); color:#fff; }
+.sv-credits{ margin-top:14px; font-size:.78rem; color:var(--ink-soft); }
+.sv-credits summary{ cursor:pointer; }
+.sv-credits ul{ padding-left:1.2em; }
+.sv-credits a{ color:var(--ink-soft); }
+.sv-zoom{ position:fixed; inset:0; z-index:1500; background:rgba(10,20,15,.92); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:20px; color:#FBF3DF; text-align:center; }
+.sv-zoom img{ max-width:100%; max-height:70vh; border-radius:12px; }
+.sv-zoom div{ font-size:1.2rem; font-weight:800; }
+.sv-zoom small{ display:block; font-weight:400; font-style:italic; color:var(--gold-light); }
+.sv-zoom span{ font-size:.85rem; opacity:.7; }
+@media (max-width:640px){
+  .sv-grid{ grid-template-columns:1fr; }
+  .sv-card{ display:grid; grid-template-columns:96px 1fr; column-gap:12px; align-items:start; }
+  .sv-img{ width:96px; height:96px; grid-column:1; grid-row:1 / span 3; }
+  .sv-body{ display:contents; }
+  .sv-body h4{ grid-column:2; grid-row:1; align-self:end; }
+  .sv-local{ grid-column:2; grid-row:2; margin:0; }
+  .sv-where{ grid-column:2; grid-row:3; margin:0; align-self:start; }
+  .sv-body p{ grid-column:1 / -1; grid-row:4; } .sv-acts{ grid-column:1 / -1; grid-row:5; }
+  .sv-body p{ margin:10px 0 8px; }
+}
 .gcols{ display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:18px; }
 .gcols .gblock{ margin-bottom:0; }
 
@@ -631,6 +668,7 @@ footer .msg{ font-family:var(--script); font-size:2rem; color:var(--red); margin
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-polylinedecorator/1.6.0/leaflet.polylineDecorator.js"></script>
 <script src="stops-info.js"></script>
 <script src="checklist.js"></script>
+<script src="souvenirs.js"></script>
 <script>
 /* =========================================================
    照片：出自旅行社說明會 PDF 的照片＋Wikimedia Commons 公共授權照片（已存在 images/）
@@ -953,6 +991,10 @@ const GUIDE_HTML = `
 <div class="gblock ck-block" id="checklistBlock">
   <h3>✅ 行前準備 Check List</h3>
   <div id="checklist"></div>
+</div>
+<div class="gblock" id="souvenirBlock">
+  <h3>🛍️ 紀念品＆聖誕市集好物圖鑑</h3>
+  <div id="souvenirs"></div>
 </div>
 <div class="gblock">
   <h3>✈️ 集合與航班</h3>
@@ -1469,6 +1511,7 @@ function showGuide(scrollToRoute){
     document.getElementById('guideBody').innerHTML = GUIDE_HTML;
     renderPhrases();
     if(window.renderChecklist) renderChecklist(document.getElementById('checklist'));
+    if(window.renderSouvenirs) renderSouvenirs(document.getElementById('souvenirs'));
     document.getElementById('routeImg').onclick = ()=> openModal({title:'十日路線總覽', loc:'直飛維也納．五星奧捷 10 日', text:'維也納進出，一路經過捷克與奧地利，第 6 天還會短暫進入德國巴伐利亞的國王湖。', img:IMG.routemap});
   }
   gv.classList.add('show');
