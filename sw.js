@@ -1,6 +1,6 @@
 // 相約奧捷 — 簡易 Service Worker
 // 目的：讓瀏覽器判定這是一個「可安裝」的網頁應用（PWA），並提供基本離線快取
-const CACHE_NAME = 'acx-cache-v8';
+const CACHE_NAME = 'acx-cache-v9';
 const APP_SHELL = [
   './index.html',
   './manifest.json',
@@ -9,6 +9,7 @@ const APP_SHELL = [
   './journal.css',
   './book.js',
   './stops-info.js',
+  './checklist.js',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png'
@@ -38,7 +39,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.includes('/audio/')) return; // 發音檔交給瀏覽器處理（iPhone 播放音訊需要分段讀取）
 
   // 網頁本身（HTML）與 pwa.js 走「網路優先」：有網路就拿最新版，離線才用快取
-  const isPage = event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/pwa.js') || url.pathname.endsWith('/journal.js') || url.pathname.endsWith('/journal.css') || url.pathname.endsWith('/book.js') || url.pathname.endsWith('/stops-info.js');
+  const isPage = event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/pwa.js') || url.pathname.endsWith('/journal.js') || url.pathname.endsWith('/journal.css') || url.pathname.endsWith('/book.js') || url.pathname.endsWith('/stops-info.js') || url.pathname.endsWith('/checklist.js');
   if (isPage) {
     event.respondWith(
       fetch(event.request).then((networkResp) => {
