@@ -498,6 +498,19 @@ main{ max-width:1180px; margin:0 auto; padding: 22px 16px 70px;}
 .ck-list input:checked ~ .ck-txt small{ opacity:.6; }
 .ck-done-msg{ display:none; text-align:center; font-family:var(--serif); font-size:1.25rem; color:var(--jade); margin-top:8px; }
 .ck-alldone .ck-done-msg{ display:block; }
+/* ---------- 緊急聯絡 ---------- */
+.sos-block{ border-color:#D9868E; background:linear-gradient(180deg,#FFF4F3,var(--panel) 60%); }
+.sos-block h3{ color:var(--red-dark) !important; }
+.sos-card{ background:#fff; border:1px solid #F0C7CB; border-radius:14px; padding:14px; margin-bottom:12px; }
+.sos-card h4{ margin:0 0 4px; font-size:1.05rem; color:var(--red-dark); }
+.sos-card p{ margin:0 0 10px; font-size:.92rem; line-height:1.6; color:var(--ink-soft); }
+.sos-acts{ display:flex; flex-wrap:wrap; gap:8px; }
+.sos-btn{ display:inline-flex; align-items:center; gap:6px; padding:9px 14px; border-radius:12px; font-weight:800; font-size:.95rem; text-decoration:none; background:var(--red); color:#fff; }
+.sos-btn.alt{ background:#F7EBD0; color:#7A5A16; border:1px solid #E2C88C; }
+.sos-nums{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.sos-nums a{ display:flex; flex-direction:column; align-items:center; padding:10px 4px; border-radius:12px; background:#fff; border:1px solid #F0C7CB; text-decoration:none; color:var(--ink); font-size:.8rem; text-align:center; }
+.sos-nums a b{ font-size:1.35rem; color:var(--red); line-height:1.2; }
+.sos-sub{ font-size:.86rem; font-weight:800; color:var(--ink-soft); margin:14px 0 8px; }
 /* ---------- 紀念品圖鑑 ---------- */
 .sv-intro{ margin:-2px 0 6px; font-size:.9rem; color:var(--ink-soft); }
 .sv-likes{ font-weight:800; color:var(--red); }
@@ -991,6 +1004,27 @@ const GUIDE_HTML = `
 <div class="gblock ck-block" id="checklistBlock">
   <h3>✅ 行前準備 Check List</h3>
   <div id="checklist"></div>
+</div>
+<div class="gblock sos-block" id="sosBlock">
+  <h3>🆘 緊急聯絡</h3>
+  <div class="sos-card">
+    <h4>奧思禮 海外醫療諮詢與緊急援助（已預約）</h4>
+    <p>生病、受傷、要找醫院或需要緊急援助時聯絡。可以在官網用「網路電話」或填海外急難救助表單，也可以直撥專線（付費電話）。</p>
+    <div class="sos-acts">
+      <a class="sos-btn" href="tel:+886266199333">📞 +886-2-6619-9333</a>
+      <a class="sos-btn alt" href="https://www.aspirelifestyles.com.tw/cusInfo/taiwanmobile_travel/" target="_blank" rel="noopener">🌐 網路電話／表單</a>
+    </div>
+  </div>
+  <div class="sos-sub">緊急電話（免費）</div>
+  <div class="sos-nums">
+    <a href="tel:112"><b>112</b>歐盟通用<br>緊急電話</a>
+    <a href="tel:144"><b>144</b>奧地利<br>救護車</a>
+    <a href="tel:133"><b>133</b>奧地利<br>警察</a>
+    <a href="tel:155"><b>155</b>捷克<br>救護車</a>
+    <a href="tel:158"><b>158</b>捷克<br>警察</a>
+    <a href="tel:+80008850885"><b style="font-size:.82rem;white-space:nowrap">800-0885-0885</b>外交部<br>急難專線</a>
+  </div>
+  <p style="margin:12px 0 0;font-size:.86rem;color:var(--ink-soft)">💡 有狀況也請第一時間告訴領隊。外交部專線從國外撥打時前面加「+」。</p>
 </div>
 <div class="gblock" id="souvenirBlock">
   <h3>🛍️ 紀念品＆聖誕市集好物圖鑑</h3>
