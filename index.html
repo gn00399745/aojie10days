@@ -507,9 +507,18 @@ main{ max-width:1180px; margin:0 auto; padding: 22px 16px 70px;}
 .sos-acts{ display:flex; flex-wrap:wrap; gap:8px; }
 .sos-btn{ display:inline-flex; align-items:center; gap:6px; padding:9px 14px; border-radius:12px; font-weight:800; font-size:.95rem; text-decoration:none; background:var(--red); color:#fff; }
 .sos-btn.alt{ background:#F7EBD0; color:#7A5A16; border:1px solid #E2C88C; }
-.sos-nums{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.sos-nums{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .sos-nums a{ display:flex; flex-direction:column; align-items:center; padding:10px 4px; border-radius:12px; background:#fff; border:1px solid #F0C7CB; text-decoration:none; color:var(--ink); font-size:.8rem; text-align:center; }
 .sos-nums a b{ font-size:1.35rem; color:var(--red); line-height:1.2; }
+.sos-svc{ margin-top:12px; border-top:1px dashed #F0C7CB; padding-top:8px; }
+.sos-svc details{ border-bottom:1px dashed #F0C7CB; }
+.sos-svc summary{ cursor:pointer; padding:9px 2px; font-weight:800; color:var(--ink); font-size:.95rem; list-style:none; display:flex; justify-content:space-between; }
+.sos-svc summary::-webkit-details-marker{ display:none; }
+.sos-svc summary::after{ content:'▸'; color:var(--red); }
+.sos-svc details[open] summary::after{ content:'▾'; }
+.sos-svc ul{ margin:0 0 10px; padding-left:1.3em; font-size:.9rem; line-height:1.7; }
+.sos-svc li{ margin:0 !important; }
+.sos-tip{ margin:10px 0 0 !important; font-size:.86rem !important; }
 .sos-sub{ font-size:.86rem; font-weight:800; color:var(--ink-soft); margin:14px 0 8px; }
 /* ---------- 紀念品圖鑑 ---------- */
 .sv-intro{ margin:-2px 0 6px; font-size:.9rem; color:var(--ink-soft); }
@@ -1014,6 +1023,21 @@ const GUIDE_HTML = `
       <a class="sos-btn" href="tel:+886266199333">📞 +886-2-6619-9333</a>
       <a class="sos-btn alt" href="https://www.aspirelifestyles.com.tw/cusInfo/taiwanmobile_travel/" target="_blank" rel="noopener">🌐 網路電話／表單</a>
     </div>
+    <div class="sos-svc">
+      <details>
+        <summary>🏥 醫療協助（意外事故或突發疾病）</summary>
+        <ul><li>旅遊保健電話諮詢</li><li>推薦醫療服務機構</li><li>協助、安排就醫住院</li><li>醫療轉送或轉送回國前的住院期間病況觀察</li><li>醫療電話傳譯</li><li>安排緊急醫療轉送</li><li>安排緊急轉送回國</li><li>安排親友前往處理後事</li><li>安排親友前往探視</li><li>安排未成年子女返國</li></ul>
+      </details>
+      <details>
+        <summary>🧳 旅遊協助</summary>
+        <ul><li>接種及簽證資訊</li><li>推薦通譯服務</li><li><b>遺失行李協尋</b></li><li><b>遺失護照協助</b></li><li>緊急旅遊協助</li><li>緊急傳譯</li><li>使領館資訊</li><li>緊急或文件傳送</li><li>協助安排簽證延期</li></ul>
+      </details>
+      <details>
+        <summary>⚖️ 法律協助</summary>
+        <ul><li>推薦法律服務</li><li>安排預約律師</li><li>代轉保釋金</li></ul>
+      </details>
+      <p class="sos-tip">💡 行李沒到、護照被偷、看不懂醫生說的話，都可以找他們。</p>
+    </div>
   </div>
   <div class="sos-sub">緊急電話（免費）</div>
   <div class="sos-nums">
@@ -1022,7 +1046,7 @@ const GUIDE_HTML = `
     <a href="tel:133"><b>133</b>奧地利<br>警察</a>
     <a href="tel:155"><b>155</b>捷克<br>救護車</a>
     <a href="tel:158"><b>158</b>捷克<br>警察</a>
-    <a href="tel:+80008850885"><b style="font-size:.82rem;white-space:nowrap">800-0885-0885</b>外交部<br>急難專線</a>
+    <a href="tel:+80008850885"><b style="font-size:.78rem;letter-spacing:-.02em">800-0885-0885</b>外交部<br>急難專線</a>
   </div>
   <p style="margin:12px 0 0;font-size:.86rem;color:var(--ink-soft)">💡 有狀況也請第一時間告訴領隊。外交部專線從國外撥打時前面加「+」。</p>
 </div>
