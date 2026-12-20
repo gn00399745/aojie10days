@@ -108,6 +108,7 @@ const MENU = {
     ]},
     {t:'飲料 Nápoje', items:[
       ['Pivo (malé / velké)','啤酒（小杯 0.3L／大杯 0.5L）','捷克啤酒比水便宜',['gluten','alc'],1],
+      ['Budějovický Budvar','捷克百威啤酒','和美國百威不同，麥香較濃',['gluten','alc']],
       ['Plzeň / Pilsner Urquell','皮爾森啤酒','',['gluten','alc']],
       ['Nealkoholické pivo','無酒精啤酒','',['gluten']],
       ['Neperlivá voda / Perlivá voda','礦泉水（無氣泡／有氣泡）','',[]],

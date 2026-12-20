@@ -304,6 +304,17 @@ main{ max-width:1180px; margin:0 auto; padding: 22px 16px 70px;}
 }
 .xcard .card-nav{ background:rgba(255,255,255,.14); color:#fff; border-color:rgba(255,255,255,.35); }
 /* ---------- 景點深度介紹 ---------- */
+.meal-more{display:inline-block;margin-top:10px;padding:8px 12px;border-radius:10px;background:#FFF1CF;color:#6B4308;font-weight:700;font-size:.9rem;line-height:1.5}
+.beer-time{list-style:none;margin:0;padding:0}
+.beer-time li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid rgba(139,94,52,.18);line-height:1.65}
+.beer-time li:first-child{border-top:0}
+.beer-time b{color:#A8202F;font-variant-numeric:tabular-nums}
+.beer-vs{width:100%;border-collapse:collapse;table-layout:fixed;line-height:1.55;font-size:.95rem}
+.beer-vs th,.beer-vs td{padding:10px 8px;text-align:left;vertical-align:top;border-top:1px solid rgba(139,94,52,.18);overflow-wrap:anywhere}
+.beer-vs thead th{border-top:0;font-size:1rem;color:#fff;background:#2F6B45}
+.beer-vs thead th:last-child{background:#A8202F}
+.beer-vs thead th:first-child{background:none;width:3.4em}
+.beer-vs tbody th{color:#7A5A34;font-weight:700;padding-left:0}
 .info-sec{ text-align:left; margin:20px 0 0; }
 .info-sec h4{
   display:flex; align-items:center; gap:8px; margin:0 0 10px; font-family:var(--serif); font-size:1.12rem; color:var(--red-dark);
@@ -835,12 +846,12 @@ const DAYS = [
   id:5, label:"Day 5", short:"皮爾森・CK小鎮", date:20, color:"#6E2A4A",
   start:{name:H_MORRIS.name, lat:H_MORRIS.lat, lng:H_MORRIS.lng},
   title:"12/20（日）瑪利安斯凱蘭澤 → 皮爾森 → 庫倫洛夫（CK 小鎮）",
-  intro:"中午到 <b>皮爾森</b>——全世界「Pilsner 皮爾森啤酒」的故鄉吃啤酒風味餐；下午前往童話般的 <b>CK 小鎮</b>，今晚就住在舊城廣場上！",
+  intro:"今天是啤酒日！造訪 <b>皮爾森</b>——全世界「Pilsner 皮爾森啤酒」的故鄉，午餐在 <b>捷克百威（Budweiser Budvar）</b> 吃；下午前往童話般的 <b>CK 小鎮</b>，今晚就住在舊城廣場上！",
   center:[49.3,13.8], zoom:8,
   hotel:{...H_CK, desc:"飯店就在 CK 小鎮的舊城廣場上，晚上走出門就是聖誕樹與木屋市集，一定要在小鎮的夜色裡散散步。"},
   breakfast:"在飯店享用早餐後退房。",
   meals:[
-    {type:"午餐", name:"啤酒風味餐", lat:null,lng:null, desc:"在啤酒之都吃一頓啤酒料理，配上一杯金黃清爽的皮爾森啤酒（不喝酒的也可以點無酒精版）。"},
+    {type:"午餐", name:"捷克百威啤酒午餐", de:"Budweiser Budvar", lat:null,lng:null, more:"🍺 看捷克啤酒歷史、捷克百威和美國百威差在哪", desc:"在捷克百威（Budějovický Budvar）吃午餐，配一杯麥香濃、帶點苦味的正宗百威。這個「百威」不是美國那一家：名字來自捷克城市布傑約維采，德語叫 Budweis。"},
     {type:"晚餐", name:"古城豬排餐", lat:null,lng:null, desc:"在 CK 古城裡享用酥炸豬排，外酥內嫩，配馬鈴薯，是中歐最受歡迎的家常菜。"}
   ],
   stops:[
@@ -1297,7 +1308,7 @@ function renderDay(){
     if(m.lat==null) return;
     L.marker([m.lat,m.lng], {icon: iconFor('meal', '#2F6B45')}).addTo(markersLayer)
       .bindPopup(`<b>🍽️ ${m.type}：${m.name}</b>`)
-      .on('click', ()=> openModal({title:m.name, loc:m.type, text:m.desc, badge:'🍽️', nav:m.lat!=null?{lat:m.lat,lng:m.lng}:null}));
+      .on('click', ()=> openModal({title:m.name, loc:m.type, de:m.de||'', text:m.desc, badge:'🍽️', nav:m.lat!=null?{lat:m.lat,lng:m.lng}:null, info:(window.STOP_INFO||{})[m.name]}));
     bounds.push(L.latLng(m.lat,m.lng));
   });
   (day.xmas||[]).forEach(x=>{
@@ -1360,8 +1371,8 @@ function renderDay(){
   const mealGrid = document.getElementById('mealGrid');
   mealGrid.innerHTML='';
   day.meals.forEach(m=>{
-    const c = chip(`<div class="card meal"><span class="kicker" style="--day-color:#2F6B45">${m.type}</span><h3>${m.name}</h3><p>${m.desc}</p></div>`);
-    c.onclick = ()=> openModal({title:m.name, loc:m.type, text:m.desc, badge:'🍽️', nav:m.lat!=null?{lat:m.lat,lng:m.lng}:null});
+    const c = chip(`<div class="card meal"><span class="kicker" style="--day-color:#2F6B45">${m.type}</span><h3>${m.name}</h3><p>${m.desc}</p>${m.more?`<span class="meal-more">${m.more} ›</span>`:''}</div>`);
+    c.onclick = ()=> openModal({title:m.name, loc:m.type, de:m.de||'', text:m.desc, badge:'🍽️', nav:m.lat!=null?{lat:m.lat,lng:m.lng}:null, info:(window.STOP_INFO||{})[m.name]});
     mealGrid.appendChild(c);
   });
 
@@ -1439,6 +1450,7 @@ function infoHTML(info){
   if(!info) return '';
   let h = '';
   if(info.h) h += `<div class="info-sec"><h4>🏛️ 歷史與文化</h4><p>${info.h}</p></div>`;
+  (info.x||[]).forEach(([t,b])=>{ h += `<div class="info-sec"><h4>${t}</h4>${b}</div>`; });
   if(info.r && info.r.length) h += `<div class="info-sec"><h4>💎 必看文物與亮點</h4><ul class="info-relics">${info.r.map(x=>relicHTML(x, info)).join('')}</ul></div>`;
   if(info.p && info.p.length) h += `<div class="info-sec"><h4>📸 最佳拍攝點</h4><div class="photo-spots">${
     info.p.map(([n,q,tip])=>`<a class="photo-spot" href="${gmapsSee({q})}" target="_blank" rel="noopener"><span class="ic">📷</span><span class="tx"><b>${n}</b><span class="tip">${tip}</span></span><span class="go">地圖 ›</span></a>`).join('')

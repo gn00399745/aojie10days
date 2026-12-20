@@ -85,7 +85,9 @@
   var thumbURL = {};
   function tURL(r) { if (!thumbURL[r.id]) thumbURL[r.id] = URL.createObjectURL(r.thumb || r.blob); return thumbURL[r.id]; }
   function forget(id) { if (thumbURL[id]) { URL.revokeObjectURL(thumbURL[id]); delete thumbURL[id]; } }
-  function reload() { return dbAll().then(function (rows) { ALL = rows; }); }
+  // 行程改名後，舊照片和見聞自動跟著新名稱（只在顯示時對應，不改動原始紀錄）
+  var RENAMED = { '啤酒風味餐': '捷克百威啤酒午餐' };
+  function reload() { return dbAll().then(function (rows) { rows.forEach(function (r) { if (RENAMED[r.place]) r.place = RENAMED[r.place]; }); ALL = rows; }); }
   function byTime(a, b) { return (a.takenAt || '').localeCompare(b.takenAt || '') || (a.addedAt || '').localeCompare(b.addedAt || ''); }
   function photos() { return ALL.filter(isPhoto); }
 
