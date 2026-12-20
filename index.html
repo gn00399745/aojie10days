@@ -1252,6 +1252,11 @@ function tripDayIndexToday(){
 
 function renderDayNav(){
   const nav = document.getElementById('dayNav'), todayIdx = tripDayIndexToday();
+  if(nav.children.length === DAYS.length){   // 只更新樣式，不重建按鈕：連續點按時才不會漏掉
+    [...nav.children].forEach((b,i)=>{ b.classList.toggle('active', i===currentDayIdx); b.classList.toggle('today', i===todayIdx); });
+    showActiveDay(nav);
+    return;
+  }
   nav.innerHTML = '';
   DAYS.forEach((d,i)=>{
     const b = document.createElement('button');
@@ -1262,6 +1267,13 @@ function renderDayNav(){
     b.onclick = ()=>{ currentDayIdx=i; hideGuide(); renderAll(); };
     nav.appendChild(b);
   });
+  showActiveDay(nav);
+}
+// 選到的那天如果沒有完整露出來，才把日期列移過去
+function showActiveDay(nav){
+  const b = nav.children[currentDayIdx]; if(!b) return;
+  const n = nav.getBoundingClientRect(), r = b.getBoundingClientRect();
+  if(r.left < n.left + 8 || r.right > n.right - 8) nav.scrollLeft += (r.left + r.width/2) - (n.left + n.width/2);
 }
 
 function chip(html){ const d=document.createElement('div'); d.innerHTML=html.trim(); return d.firstChild; }
@@ -1405,7 +1417,10 @@ function renderPager(){
 function renderAll(){
   renderDayNav();
   renderDay();
-  window.scrollTo({top:0, behavior:'smooth'});
+  // 已經往下看了，就回到日期列的位置；日期列留在畫面上方不會跑掉，可以馬上再切換
+  const nav = document.getElementById('dayNav'), top = nav.parentElement.getBoundingClientRect().top + scrollY;
+  let y = 0; for(let e = nav.previousElementSibling; e; e = e.previousElementSibling){ if(getComputedStyle(e).position !== 'fixed') y = Math.max(y, e.getBoundingClientRect().bottom + scrollY); }
+  if(scrollY > y) window.scrollTo(0, Math.round(y || top));
 }
 
 /* ---------- MODAL ---------- */
