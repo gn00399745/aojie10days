@@ -41,17 +41,45 @@
   /* ---------------- IndexedDB ---------------- */
   var dbp = null;
   function db() {
-    if (!dbp) dbp = new Promise(function (res, rej) {
-      var r = indexedDB.open(DB_NAME, 1);
-      r.onupgradeneeded = function () { var d = r.result; if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'id' }); };
-      r.onsuccess = function () { res(r.result); };
-      r.onerror = function () { rej(r.error); };
-    });
+    if (!dbp) {
+      var p = dbp = new Promise(function (res, rej) {
+        var r = indexedDB.open(DB_NAME, 1);
+        r.onupgradeneeded = function () { var d = r.result; if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'id' }); };
+        r.onsuccess = function () {
+          var d = r.result, drop = function () { if (dbp === p) dbp = null; };
+          d.onclose = drop;   // 手機切到背景時，系統可能會關掉連線
+          d.onversionchange = function () { d.close(); drop(); };
+          res(d);
+        };
+        r.onerror = function () { rej(r.error); };
+      });
+      p.catch(function () { if (dbp === p) dbp = null; });   // 開啟失敗不要記住，下次重新開
+    }
     return dbp;
   }
-  function dbAll() { return db().then(function (d) { return new Promise(function (res, rej) { var q = d.transaction(STORE).objectStore(STORE).getAll(); q.onsuccess = function () { res(q.result || []); }; q.onerror = function () { rej(q.error); }; }); }); }
-  function dbPut(recs) { return db().then(function (d) { return new Promise(function (res, rej) { var t = d.transaction(STORE, 'readwrite'), s = t.objectStore(STORE); recs.forEach(function (r) { s.put(r); }); t.oncomplete = function () { res(); }; t.onerror = function () { rej(t.error); }; t.onabort = function () { rej(t.error || new Error('abort')); }; }); }); }
-  function dbDel(id) { return db().then(function (d) { return new Promise(function (res, rej) { var t = d.transaction(STORE, 'readwrite'); t.objectStore(STORE).delete(id); t.oncomplete = function () { res(); }; t.onerror = function () { rej(t.error); }; }); }); }
+  function wait(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
+  function isQuota(e) { return !!e && (e.name === 'QuotaExceededError' || /quota/i.test(e.message || '')); }
+  // 執行一次資料庫動作；連線壞掉時換新連線再試一次（同一筆紀錄重寫不會重複）
+  function tx(mode, fn) {
+    var run = function () {
+      return db().then(function (d) {
+        return new Promise(function (res, rej) {
+          var t = d.transaction(STORE, mode), q = fn(t.objectStore(STORE));
+          t.oncomplete = function () { res(q && q.result); };
+          t.onerror = function () { rej(t.error || new Error('error')); };
+          t.onabort = function () { rej(t.error || new Error('abort')); };
+        });
+      });
+    };
+    return run().catch(function (e) {
+      if (isQuota(e)) throw e;
+      dbp = null;
+      return wait(300).then(run);
+    });
+  }
+  function dbAll() { return tx('readonly', function (s) { return s.getAll(); }).then(function (r) { return r || []; }); }
+  function dbPut(recs) { return tx('readwrite', function (s) { recs.forEach(function (r) { s.put(r); }); }); }
+  function dbDel(id) { return tx('readwrite', function (s) { s.delete(id); }); }
 
   var ALL = [];
   var thumbURL = {};
@@ -94,16 +122,18 @@
   /* ---------------- 縮圖（只用於畫面瀏覽，原圖完全不動） ---------------- */
   function makeThumb(blob) {
     return new Promise(function (res) {
-      var u = URL.createObjectURL(blob), img = new Image();
+      var u = URL.createObjectURL(blob), img = new Image(), over = false;
+      var fin = function (b) { if (over) return; over = true; clearTimeout(tm); URL.revokeObjectURL(u); img.onload = img.onerror = null; img.src = ''; res(b || null); };
+      var tm = setTimeout(function () { fin(null); }, 20000);   // 解不開的照片不要一直卡住
       img.onload = function () {
         try {
           var k = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
-          var c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+          var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          c.toBlob(function (b) { URL.revokeObjectURL(u); res(b || null); }, 'image/jpeg', 0.82);
-        } catch (e) { URL.revokeObjectURL(u); res(null); }
+          c.toBlob(function (b) { c.width = c.height = 0; fin(b); }, 'image/jpeg', 0.82);
+        } catch (e) { fin(null); }
       };
-      img.onerror = function () { URL.revokeObjectURL(u); res(null); };
+      img.onerror = function () { fin(null); };
       img.src = u;
     });
   }
@@ -233,76 +263,126 @@
   }
 
   /* ---------------- 新增照片 ---------------- */
-  var fileInput = document.createElement('input');
-  fileInput.type = 'file'; fileInput.accept = 'image/*'; fileInput.multiple = true; fileInput.style.display = 'none';
-  document.body.appendChild(fileInput);
-  var preset = null, appendTo = null;
-  function pickPhotos(p) { preset = p || null; appendTo = null; fileInput.value = ''; fileInput.click(); }
-  fileInput.addEventListener('change', function () {
-    var files = Array.prototype.slice.call(fileInput.files || []).filter(function (f) { return /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(f.name); });
-    if (!files.length) return;
-    if (appendTo) { var cb = appendTo; appendTo = null; cb(files); return; }
-    openAddPhotos(files, preset);
-  });
+  var fileInput = null;
+  // 每次都用全新的選檔元件，避免清空舊元件時，前一批照片跟著失效
+  function askFiles(cb) {
+    if (fileInput) fileInput.remove();
+    var inp = fileInput = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.style.display = 'none';
+    document.body.appendChild(inp);
+    inp.addEventListener('change', function () {
+      var all = Array.prototype.slice.call(inp.files || []);
+      // 有些手機（尤其是雲端相簿）不會提供檔案類型，這種也收下
+      var files = all.filter(function (f) { return !f.type || /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp|gif|avif)$/i.test(f.name); });
+      if (files.length < all.length) toast('略過 ' + (all.length - files.length) + ' 個不是照片的檔案');
+      if (files.length) cb(files);
+    });
+    inp.click();
+  }
+  function pickPhotos(p) { askFiles(function (files) { openAddPhotos(files, p || null); }); }
+
+  // 把照片完整讀進來再存：雲端照片會在這時下載；讀不到就重試
+  function readFile(f) {
+    var once = function () {
+      return new Promise(function (res, rej) {
+        var fr = new FileReader(), tm = setTimeout(function () { rej(new Error('timeout')); try { fr.abort(); } catch (e) {} }, 60000);
+        fr.onload = function () { clearTimeout(tm); if (fr.result && fr.result.byteLength) res(new Blob([fr.result], { type: f.type || 'image/jpeg' })); else rej(new Error('empty')); };
+        fr.onerror = function () { clearTimeout(tm); rej(fr.error || new Error('read')); };
+        fr.readAsArrayBuffer(f);
+      }).catch(function (e) { throw { acRead: true, name: e && e.name, message: e && e.message }; });
+    };
+    return once().catch(function (e) { if (e.message === 'timeout') throw e; return wait(600).then(once); });
+  }
 
   function openAddPhotos(files, p) {
-    var items = files.map(function (f) { return { file: f, url: URL.createObjectURL(f), taken: null }; });
+    var mk = function (f) { return { file: f, url: '', thumb: null, taken: null, ready: false, bad: false }; };
+    var items = files.map(mk), closed = false, saving = false, queue = Promise.resolve();
     var st = { day: p && p.day ? p.day : curDay().id, place: p && p.place ? p.place : '', auto: false, autoDays: null };
     var html = '<div class="jr-previews" data-k="prev"></div>' + pickerHTML('拍攝者') +
       '<div class="jr-label">照片說明（可不填）</div><textarea class="jr-textarea" data-k="note" placeholder="這組照片想說的話：天氣、心情、好吃的…">' + esc(p && p.note ? p.note : '') + '</textarea><div class="jr-hint">一次選多張時，說明只會記一次</div>' +
-      '<div class="jr-actions"><button class="jr-btn primary" data-k="save" type="button">儲存</button></div>' +
+      '<div class="jr-upmsg" data-k="msg" role="status"></div><div class="jr-actions"><button class="jr-btn primary" data-k="save" type="button">儲存</button></div>' +
       '<div class="jr-hint" style="text-align:center;margin-top:10px;">照片以原始畫質保存在這支手機的瀏覽器裡</div>';
-    var sheet = openSheet('新增照片', html, function () { items.forEach(function (it) { URL.revokeObjectURL(it.url); }); });
+    var sheet = openSheet('新增照片', html, function () { closed = true; items.forEach(function (it) { if (it.url) URL.revokeObjectURL(it.url); }); });
     var pk = bindPicker(sheet, st), saveBtn = sheet.querySelector('[data-k="save"]');
 
     function drawPrev() {
       var box = sheet.querySelector('[data-k="prev"]');
-      box.innerHTML = items.map(function (it) { return '<img src="' + it.url + '" alt="">'; }).join('') + '<button class="more" type="button" aria-label="再加照片">＋</button>';
-      box.querySelector('.more').onclick = function () { appendTo = function (more) { more.forEach(function (f) { items.push({ file: f, url: URL.createObjectURL(f), taken: null }); }); readDates(); }; fileInput.value = ''; fileInput.click(); };
-      saveBtn.textContent = '儲存 ' + items.length + ' 張照片';
+      // 只顯示小縮圖；直接顯示多張原圖會讓手機記憶體不足而閃退
+      box.innerHTML = items.map(function (it) {
+        return '<div class="pv' + (it.bad ? ' bad' : '') + '">' + (it.url ? '<img src="' + it.url + '" alt="">' : '<span>' + (it.ready ? '📷' : '⏳') + '</span>') + (it.bad ? '<i>!</i>' : '') + '</div>';
+      }).join('') + '<button class="more" type="button" aria-label="再加照片">＋</button>';
+      box.querySelector('.more').onclick = function () { if (saving) return; askFiles(function (more) { if (closed || saving) { toast('請等目前這批存完再加'); return; } items = items.concat(more.map(mk)); prepare(); }); };
+      if (!saving) saveBtn.textContent = (items.some(function (it) { return it.bad; }) ? '再試一次：' : '儲存 ') + items.length + ' 張照片';
     }
-    function readDates() {
+    // 一張一張讀日期、做縮圖
+    function prepare() {
       drawPrev();
-      Promise.all(items.map(function (it) { return it.taken ? it.taken : exifDate(it.file).then(function (t) { it.exif = !!t; return (it.taken = t || localStamp(new Date(it.file.lastModified || Date.now()))); }); })).then(function () {
-        if (!(p && p.day)) {   // 從景點進來就以景點為準；否則依拍攝日期判斷是第幾天
+      items.forEach(function (it) {
+        if (it.queued) return; it.queued = true;
+        queue = queue.then(function () {
+          if (closed && !saving) return;
+          return exifDate(it.file).then(function (t) {
+            it.exif = !!t; it.taken = t || localStamp(new Date(it.file.lastModified || Date.now()));
+            return makeThumb(it.file);
+          }).then(function (th) { it.thumb = th; it.ready = true; if (!closed) { if (th) it.url = URL.createObjectURL(th); drawPrev(); } });
+        });
+      });
+      queue = queue.then(function () {
+        if (closed || saving) return;
+        if (!(p && p.day) && !st.manual) {   // 從景點進來就以景點為準；否則依拍攝日期判斷是第幾天
           var ds = []; items.forEach(function (it) { var id = DATE2DAY[it.taken.slice(0, 10)]; if (id && ds.indexOf(id) < 0) ds.push(id); });
           ds.sort(function (a, b) { return a - b; }); st.autoDays = ds;
           if (ds.length === 1) { st.auto = false; st.day = ds[0]; } else if (ds.length > 1) st.auto = true;
+          pk.redraw();
         }
-        pk.redraw();
       });
     }
-    pk.redraw(); readDates();
+    pk.redraw(); prepare();
 
+    function why(e) {
+      if (isQuota(e)) return '手機留給這個網站的空間不足。請先用「分享／匯入」備份，再刪掉一些照片或清出手機空間。';
+      if (e && e.acRead) return '讀不到照片檔。如果照片還在雲端（Google 相簿、iCloud），請先連上網路、在相簿裡打開或下載它，再按「再試一次」。';
+      return '瀏覽器存檔失敗（' + ((e && (e.name || e.message)) || '原因不明') + '）。請再試一次；還是不行就關掉網頁重開。';
+    }
+    var noteLeft = true;
     saveBtn.onclick = function () {
-      var note = sheet.querySelector('[data-k="note"]').value.trim(), place = pk.place();
-      saveBtn.disabled = true;
-      var recs = [], i = 0, now = new Date().toISOString(), have = {}, dup = 0;
-      ALL.forEach(function (r) { if (r.fp) have[r.fp] = 1; });
-      (function next() {
-        if (i >= items.length) {
-          if (!recs.length) { sheet.close(); toast(dup ? '這些照片已經在相簿裡了' : '沒有可儲存的照片'); return; }
-          dbPut(recs).then(reload).then(function () {
-            if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
-            sheet.close(); refresh();
-            toast('已儲存 ' + recs.length + ' 張照片' + (dup ? '（略過 ' + dup + ' 張重複）' : ''));
-          }).catch(function (e) {
-            saveBtn.disabled = false; saveBtn.textContent = '再試一次';
-            toast(e && e.name === 'QuotaExceededError' ? '空間不足，請先分享備份後刪除部分照片' : '儲存失敗，請再試一次');
+      if (saving) return;
+      saving = true; saveBtn.disabled = true; saveBtn.textContent = '準備照片中…';
+      var msg = sheet.querySelector('[data-k="msg"]'); msg.textContent = '';
+      var err = null, ok = 0, dup = 0, full = false, left = [], have = {}, total = 0, savedDays = {}, seq = 0;
+      if (navigator.storage && navigator.storage.persist) { try { navigator.storage.persist().catch(function () {}); } catch (e) {} }
+      queue.then(function () {
+        var note = sheet.querySelector('[data-k="note"]').value.trim(), place = pk.place(), auto = st.auto, day0 = st.day;
+        var picked = !!st.manual || !!(p && p.day);   // 從某天的景點加入，就留在那一天
+        var list = items.slice(); total = list.length;
+        ALL.forEach(function (r) { if (r.fp) have[r.fp] = 1; });
+        // 一張一張存：其中一張失敗，其他張照樣存好
+        return list.reduce(function (chain, it) {
+          return chain.then(function () {
+            saveBtn.textContent = '儲存中 ' + (++seq) + ' / ' + total + '…';
+            var f = it.file, fp = [f.size, it.taken, f.name].join('|');
+            if (have[fp]) { dup++; return; }
+            if (full) { it.bad = true; left.push(it); return; }
+            return readFile(f).then(function (blob) {
+              var now = new Date().toISOString(), day = auto ? (DATE2DAY[it.taken.slice(0, 10)] || curDay().id) : day0;
+              var rec = { id: uid('p'), kind: 'photo', fp: fp, day: day, place: place, note: noteLeft ? note : '', author: '', mine: true, exif: !!it.exif, dayPicked: !auto && picked, takenAt: it.taken, addedAt: now, localAddedAt: now, name: f.name, type: f.type || 'image/jpeg', size: f.size, blob: blob, thumb: it.thumb };
+              return dbPut([rec]).then(function () { noteLeft = false; have[fp] = 1; ok++; savedDays[effDay(rec)] = 1; });
+            }).catch(function (e) { err = e; if (isQuota(e)) full = true; it.bad = true; left.push(it); });
           });
-          return;
-        }
-        saveBtn.textContent = '處理中 ' + (i + 1) + ' / ' + items.length + '…';
-        var it = items[i++], f = it.file, taken = it.taken || localStamp(new Date(f.lastModified || Date.now()));
-        var fp = [f.size, taken, f.name].join('|');
-        if (have[fp]) { dup++; return next(); }
-        have[fp] = 1;
-        var day = st.auto ? (DATE2DAY[taken.slice(0, 10)] || curDay().id) : st.day;
-        makeThumb(f).then(function (th) {
-          recs.push({ id: uid('p'), kind: 'photo', fp: fp, day: day, place: place, note: recs.length ? '' : note, author: '', mine: true, exif: !!it.exif, dayPicked: !!st.manual, takenAt: taken, addedAt: now, localAddedAt: now, name: f.name, type: f.type || 'image/jpeg', size: f.size, blob: f, thumb: th });
-          next();
-        });
-      })();
+        }, Promise.resolve());
+      }).then(function () {
+        return reload().then(refresh).catch(function () {});   // 照片已存好，畫面更新失敗不算儲存失敗
+      }).then(function () {
+        var ds = Object.keys(savedDays), other = ds.length && (ds.length > 1 || +ds[0] !== curDay().id);
+        var done = '已儲存 ' + ok + ' 張照片' + (other ? '到 ' + ds.map(function (d) { return 'Day ' + d; }).join('、') : '') + (dup ? '（略過 ' + dup + ' 張重複）' : '');
+        saving = false; saveBtn.disabled = false;
+        if (!left.length) { sheet.close(); toast(ok ? done : '這些照片已經在相簿裡了'); return; }
+        if (closed) { toast((ok ? done + '，' : '') + left.length + ' 張沒存成功，請重新選取'); return; }
+        items.forEach(function (it) { if (left.indexOf(it) < 0 && it.url) { URL.revokeObjectURL(it.url); it.url = ''; } });
+        items = left;
+        msg.textContent = (ok ? done + '。' : '') + '還有 ' + left.length + ' 張沒存成功：' + why(err);
+        drawPrev();
+      }).catch(function (e) { saving = false; saveBtn.disabled = false; saveBtn.textContent = '再試一次'; msg.textContent = why(e); });
     };
   }
 

@@ -145,6 +145,10 @@
 
 .jr-previews{ display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; scroll-snap-type:x mandatory; }
 .jr-previews img{ flex:0 0 auto; width:96px; height:96px; object-fit:cover; border-radius:12px; border:2px solid var(--line); scroll-snap-align:start; }
+.jr-previews .pv{ position:relative; flex:0 0 auto; width:96px; height:96px; display:grid; place-items:center; border-radius:12px; background:var(--paper-deep); font-size:1.6rem; }
+.jr-previews .pv.bad img, .jr-previews .pv.bad span{ opacity:.45; }
+.jr-previews .pv i{ position:absolute; right:4px; top:4px; width:24px; height:24px; display:grid; place-items:center; border-radius:50%; background:var(--red); color:#fff; font:800 1rem/1 system-ui,sans-serif; }
+.jr-upmsg:not(:empty){ margin-top:14px; padding:12px 14px; border-radius:12px; background:#FDE8E8; color:#8A1C24; font-size:.95rem; line-height:1.6; }
 .jr-previews .more{ flex:0 0 auto; width:96px; height:96px; border-radius:12px; border:2px dashed var(--gold); background:var(--paper); color:var(--gold); font-size:2rem; cursor:pointer; }
 
 .jr-chips{ display:flex; gap:8px; flex-wrap:wrap; }
@@ -341,3 +345,6 @@ body.jr-lock .hcts-install{ display:none !important; }
 .bk-slot b{ display:block; font-size:.95rem; margin-bottom:6px; }
 .bk-slot .row{ display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
 .bk-slot .jr-btn{ min-height:40px; padding:6px 12px; font-size:.88rem; }
+
+/* 開著記錄面板時，安裝橫條不要蓋住儲存按鈕 */
+body.jr-lock .acx-install{ display:none !important; }
