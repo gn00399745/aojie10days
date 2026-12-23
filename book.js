@@ -11,7 +11,7 @@
   var LAT = '"Josefin Sans","Avenir Next","Helvetica Neue",Arial,sans-serif';
   var BLEED = 3;
   var C = {
-    paper: '#FFFCF5', ink: '#2E2A26', soft: '#7A6F66', olive: '#2F6B45', oliveD: '#1D4A2E', red: '#A8202F',
+    paper: '#FAF8F1', ink: '#272323', soft: '#534E49', olive: '#2F6B45', oliveD: '#1D4A2E', red: '#A8202F',
     kraft: '#EADBC4', kraftD: '#C7AE8A', cream: '#FFF4D6', gold: '#C9A24A', pink: '#F6DADA', mint: '#DCEBDF',
     sand: '#F5EBD3', sky: '#E1EAF2', lav: '#EFE3E3', tape: 'rgba(201,162,74,.5)', tape2: 'rgba(80,140,100,.42)', tape3: 'rgba(200,60,70,.4)'
   };
@@ -90,33 +90,17 @@
     };
     // 照片：裁切填滿；fit = true 時完整顯示
     // 照片一律完整顯示、絕不裁切；框的比例和照片不同時，空出來的地方用同一張照片的柔焦放大當底
+    // 照片一律完整顯示、不裁切、不加柔焦補邊：框比例不同時，旁邊留紙色
     p.img = function (img, x, y, w, h) {
-      if (!img) { p.rect(x, y, w, h, C.sand); return; }
+      if (!img) { p.rect(x, y, w, h, '#ECE7DB'); return; }
       var iw = img.width, ih = img.height, k = Math.min(L(w) / iw, L(h) / ih), dw = iw * k, dh = ih * k;
-      c.save(); c.beginPath(); c.rect(P(x), PY(y), L(w), L(h)); c.clip();
-      if (Math.abs(dw - L(w)) > 1.5 || Math.abs(dh - L(h)) > 1.5) {
-        var sm = document.createElement('canvas'), q = 24 / Math.max(iw, ih); sm.width = Math.max(2, Math.round(iw * q)); sm.height = Math.max(2, Math.round(ih * q));
-        sm.getContext('2d').drawImage(img, 0, 0, sm.width, sm.height);
-        var kc = Math.max(L(w) / iw, L(h) / ih) * 1.15, cw2 = iw * kc, ch2 = ih * kc;
-        c.imageSmoothingEnabled = true; c.drawImage(sm, P(x) + (L(w) - cw2) / 2, PY(y) + (L(h) - ch2) / 2, cw2, ch2);
-        c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(P(x), PY(y), L(w), L(h));
-      }
       c.drawImage(img, P(x) + (L(w) - dw) / 2, PY(y) + (L(h) - dh) / 2, dw, dh);
-      c.restore();
+      var kk = L(1); return { x: x + (L(w) - dw) / 2 / kk, y: y + (L(h) - dh) / 2 / kk, w: dw / kk, h: dh / kk };
     };
-    // 滿版照片：柔焦底鋪滿含出血的外框，清楚的照片完整放在裁切線以內，裁切時不會切到人臉
+    // 原本的滿版照片：改成放在版心內（上 8、左右 7、下 10），完整不裁切
     p.imgSafe = function (img, ox, oy, ow, oh, ix, iy, iw2, ih2) {
-      if (!img) { p.rect(ox, oy, ow, oh, C.sand); return; }
-      var iw = img.width, ih = img.height;
-      var sm = document.createElement('canvas'), q = 24 / Math.max(iw, ih); sm.width = Math.max(2, Math.round(iw * q)); sm.height = Math.max(2, Math.round(ih * q));
-      sm.getContext('2d').drawImage(img, 0, 0, sm.width, sm.height);
-      c.save(); c.beginPath(); c.rect(P(ox), PY(oy), L(ow), L(oh)); c.clip();
-      var kc = Math.max(L(ow) / iw, L(oh) / ih) * 1.15; c.imageSmoothingEnabled = true;
-      c.drawImage(sm, P(ox) + (L(ow) - iw * kc) / 2, PY(oy) + (L(oh) - ih * kc) / 2, iw * kc, ih * kc);
-      c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(P(ox), PY(oy), L(ow), L(oh));
-      var k = Math.min(L(iw2) / iw, L(ih2) / ih);
-      c.drawImage(img, P(ix) + (L(iw2) - iw * k) / 2, PY(iy) + (L(ih2) - ih * k) / 2, iw * k, ih * k);
-      c.restore();
+      var x0 = Math.max(ix, 7), y0 = Math.max(iy, 8), x1 = Math.min(ix + iw2, p.W - 7), y1 = Math.min(iy + ih2, p.H - 10);
+      return p.img(img, x0, y0, x1 - x0, y1 - y0);
     };
     p.rot = function (cx, cy, a, fn) { c.save(); c.translate(P(cx), PY(cy)); c.rotate(a); c.translate(-P(cx), -PY(cy)); fn(); c.restore(); };
     p.shadow = function (on, blur, dy) { if (on) { c.shadowColor = 'rgba(60,40,20,.28)'; c.shadowBlur = L(blur || 1.4); c.shadowOffsetY = L(dy == null ? 0.5 : dy); } else { c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0; } };
@@ -226,11 +210,408 @@
     return w + sz * 0.08 + textW('note', sz * 0.82, LOGO, 400);
   }
   function smallMast(p, x, y, sz, col) { p.text('奧捷', x, y, sz, SERIF, 900, col); p.text('note', x + textW('奧捷', sz, SERIF, 900) + sz * 0.05, y, sz * 0.8, LOGO, 400, col); }
+
+  /* ---------- 第三版：九扇窗，每座城市各自的風格 ---------- */
+  // 拿掉粉彩條紋、紙膠帶、小插圖與柔焦補邊：紙面一律乾淨的米白，照片平放不歪斜
+  stripes = function (p) { p.bg(C.paper); };
+  dots = function () {}; leaves = function () {}; tape = function () {};
+  smallMast = function (p, x, y, sz) { mark(p, x + sz * 0.5, y - sz * 0.35, sz * 0.9); };
+  var F = {
+    serif: '"Noto Serif TC","Songti TC","STSong",serif',
+    sans: '"Noto Sans TC","PingFang TC","Heiti TC","Microsoft JhengHei",sans-serif',
+    kai: '"LXGW WenKai TC","Kaiti TC","BiauKai","STKaiti",serif',
+    bodoni: '"Bodoni Moda","Didot","Bodoni 72",serif',
+    corm: '"Cormorant Garamond","Garamond","Times New Roman",serif',
+    fraun: '"Fraunces","Georgia",serif',
+    josef: '"Josefin Sans","Futura","Avenir Next",sans-serif',
+    archivo: '"Archivo Black","Arial Black",sans-serif',
+    barlow: '"Barlow Condensed","Avenir Next Condensed","Arial Narrow",sans-serif'
+  };
+  // col：[主墨, 輔色1, 輔色2, 輔色3]；sky：封面窗格的天空
+  var TH = {
+    home: { col: ['#183556', '#BF3927', '#87ACC2', '#C89842'], zh: '桃園', la: 'Taoyuan', sky: '#1D3B63' },
+    praha: { col: ['#092E24', '#896323', '#E8C477', '#B7C1AA'], zh: '布拉格', la: 'Praha', sky: '#0F3A2E' },
+    karlovy: { col: ['#105653', '#8DB9AE', '#D59182', '#B7883C'], zh: '溫泉小鎮', la: 'Karlovy Vary', sky: '#D3E6DF' },
+    plzen: { col: ['#193B27', '#B52920', '#D09B41', '#889253'], zh: '皮爾森', la: 'Plzeň', sky: '#F1E5C7' },
+    krumlov: { col: ['#102C75', '#BC2727', '#527BB4', '#BDD4E7'], zh: '庫倫洛夫', la: 'Český Krumlov', sky: '#DCE8F4' },
+    alps: { col: ['#073F49', '#17818A', '#AFCDDF', '#C63022'], zh: '國王湖', la: 'Königssee', sky: '#D3E6EE' },
+    salzburg: { col: ['#781D30', '#AC5B59', '#BD8A37', '#E4C6A8'], zh: '薩爾茲堡', la: 'Salzburg', sky: '#7A2234' },
+    hallstatt: { col: ['#415273', '#929DC2', '#C8C4DC', '#D39C54'], zh: '哈爾斯塔特', la: 'Hallstatt', sky: '#D9D3EA' },
+    wien: { col: ['#141312', '#BE2019', '#AC7824', '#D1B987'], zh: '維也納', la: 'Wien', sky: '#8C1C17' }
+  };
+  var ORDER = ['home', 'praha', 'karlovy', 'plzen', 'krumlov', 'alps', 'salzburg', 'hallstatt', 'wien'];
+  // 每天可能出現的城市（依行程先後）；同名地點（兩座舊城廣場、聖維特／聖維塔）靠這個分辨
+  var DAYCITY = { 1: ['home'], 2: ['praha'], 3: ['praha'], 4: ['karlovy'], 5: ['karlovy', 'plzen', 'krumlov'], 6: ['krumlov', 'alps', 'salzburg'], 7: ['salzburg', 'hallstatt', 'wien'], 8: ['wien'], 9: ['wien', 'home'], 10: ['home'] };
+  var KEYS = {
+    home: /桃園|Taoyuan|TPE|溫暖的家/i,
+    praha: /布拉格|Praha|Prague|Ambassador|高堡|Vyšehrad|天文鐘|泰恩|Týn|聖維特|黃金小巷|查理|伏爾塔瓦|遊船|瓦茨拉夫|烤鴨|舊城廣場/i,
+    karlovy: /卡羅維|Karlovy|瑪利安斯凱|Mariánsk|溫泉|迴廊|豬腳|Morris/i,
+    plzen: /皮爾森|Plzeň|Plzen|Pilsner|百威|Budvar|Budějovic|啤酒/i,
+    krumlov: /庫倫洛夫|Krumlov|CK|彩繪塔|聖維塔|舊城廣場|古城|Svornosti/i,
+    alps: /國王湖|Königssee|Koenigssee|鹽礦|Berchtesgaden|巴爾多祿茂|Bartholom|烤雞/i,
+    salzburg: /薩爾茲堡|Salzburg|米拉貝爾|Mirabell|莫札特|Mozart|格特萊德|Getreide|Amadeo/i,
+    hallstatt: /哈爾斯塔特|哈修塔特|Hallstatt|湖區|鱒魚/i,
+    wien: /維也納|Wien|Vienna|潘朵芙|Parndorf|Outlet|熊布朗|Schönbrunn|百水|Hundertwasser|史蒂芬|Stephans|霍夫堡|Hofburg|歌劇院|Oper|市政廳|卡爾教堂|肋排|Senator|平安夜/i
+  };
+  var T = TH.praha, BASE = { olive: C.olive, oliveD: C.oliveD, red: C.red };
+  function useTheme(key) {
+    T = TH[key] || TH.praha;
+    C.olive = T.col[0]; C.oliveD = T.col[0]; C.red = key === 'praha' || key === 'hallstatt' ? '#A8202F' : T.col[1];
+  }
+  function hexA(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'; }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  var ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+  function tripYear() { return String(window.JournalAPI.tripRange()).slice(0, 4); }
+  function dmy(d, sep) { var s = window.JournalAPI.dayDate(d).split('/'); if (s.length < 2) return ''; sep = sep == null ? '  ' : sep; return s[1] + sep + ROMAN[+s[0]] + sep + tripYear(); }
+  function fitSize(str, fam, wt, max, w) { var tw = textW(str, max, fam, wt); return tw > w ? max * w / tw : max; }
+  // 地標插畫（images/book/*.webp，透明底）
+  var ARTP = {}, ARTI = {};
+  function loadArt(key) {
+    if (!ARTP[key]) ARTP[key] = new Promise(function (res) { var im = new Image(); im.onload = function () { ARTI[key] = im; res(im); }; im.onerror = function () { delete ARTP[key]; res(null); }; im.src = 'images/book/' + key + '.webp'; });
+    return ARTP[key];
+  }
+  function art(p, key, x, y, w, h, va) {
+    var im = ARTI[key]; if (!im) return null;
+    var ar = im.width / im.height, aw = Math.min(w, h * ar), ah = aw / ar, ax = x + (w - aw) / 2, ay = va === 't' ? y : va === 'c' ? y + (h - ah) / 2 : y + h - ah;
+    var c = p.c; c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(im, p.P(ax), p.PY(ay), p.L(aw), p.L(ah)); c.restore();
+    return { x: ax, y: ay, w: aw, h: ah };
+  }
+  function ln(p, x1, y1, x2, y2, col, w) { var c = p.c; c.beginPath(); c.moveTo(p.P(x1), p.PY(y1)); c.lineTo(p.P(x2), p.PY(y2)); c.strokeStyle = col; c.lineWidth = p.L(w || 0.2); c.stroke(); }
+  function circ(p, x, y, r, fill, stroke, w) { var c = p.c; c.beginPath(); c.arc(p.P(x), p.PY(y), p.L(r), 0, Math.PI * 2); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = p.L(w || 0.2); c.stroke(); } }
+  function star4(p, cx, cy, r, col, pts, inner) {
+    pts = pts || 4; inner = inner || 0.3; var c = p.c; c.beginPath();
+    for (var i = 0; i < pts * 2; i++) { var a = -Math.PI / 2 + i * Math.PI / pts, rr = i % 2 ? r * inner : r; c.lineTo(p.P(cx + Math.cos(a) * rr), p.PY(cy + Math.sin(a) * rr)); }
+    c.closePath(); c.fillStyle = col; c.fill();
+  }
+  function candle(p, cx, by, s, col, body) {
+    var c = p.c;
+    p.rect(cx - s * 0.32, by - s * 2.1, s * 0.64, s * 1.8, body || '#F4E7C6');
+    c.strokeStyle = col; c.lineWidth = p.L(s * 0.08); c.strokeRect(p.P(cx - s * 0.32), p.PY(by - s * 2.1), p.L(s * 0.64), p.L(s * 1.8));
+    c.beginPath(); c.ellipse(p.P(cx), p.PY(by - s * 2.55), p.L(s * 0.2), p.L(s * 0.42), 0, 0, Math.PI * 2); c.fillStyle = col; c.fill();
+    ln(p, cx - s * 0.75, by - s * 0.25, cx + s * 0.75, by - s * 0.25, col, s * 0.12);
+  }
+  function holly(p, x, y, s) {
+    var c = p.c;
+    [[-0.6, -0.5], [0.6, 0.5]].forEach(function (a) { c.save(); c.translate(p.P(x + a[0] * s * 1.1), p.PY(y)); c.rotate(a[1]); c.beginPath(); c.ellipse(0, 0, p.L(s * 1.1), p.L(s * 0.45), 0, 0, Math.PI * 2); c.fillStyle = '#2F5E3A'; c.fill(); c.restore(); });
+    circ(p, x - s * 0.25, y + s * 0.45, s * 0.32, '#B8282C'); circ(p, x + s * 0.3, y + s * 0.5, s * 0.32, '#B8282C'); circ(p, x, y + s * 0.85, s * 0.32, '#B8282C');
+  }
+  // 各章的小標記：照片頁標題旁只放這一個小東西
+  function mark(p, x, y, s, key) {
+    key = key || (T === TH.home ? 'home' : ORDER.filter(function (k) { return TH[k] === T; })[0]);
+    var c = p.c, k = T.col;
+    if (key === 'praha') { c.beginPath(); c.moveTo(p.P(x - s * 0.5), p.PY(y + s * 0.7)); c.lineTo(p.P(x - s * 0.5), p.PY(y)); c.arc(p.P(x), p.PY(y), p.L(s * 0.5), Math.PI, 0); c.lineTo(p.P(x + s * 0.5), p.PY(y + s * 0.7)); c.strokeStyle = '#9A7330'; c.lineWidth = p.L(0.22); c.stroke(); star4(p, x, y - s * 0.05, s * 0.22, '#9A7330'); }
+    else if (key === 'wien') { for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) if ((i + j) % 2 === 0 || (i === 2 && j === 2)) p.rect(x - s * 0.5 + i * s / 3, y - s * 0.5 + j * s / 3, s / 3, s / 3, i === 2 && j === 2 ? k[1] : k[0]); }
+    else if (key === 'krumlov') { circ(p, x, y, s * 0.5, null, k[1], 0.2); circ(p, x, y, s * 0.36, null, k[1], 0.1); star4(p, x, y, s * 0.18, k[1], 5, 0.45); }
+    else if (key === 'karlovy') { for (var q = -1; q <= 1; q++) p.rect(x + q * s * 0.3 - s * 0.06, y - s * 0.45, s * 0.12, s * 0.9, k[0]); p.rect(x - s * 0.5, y - s * 0.55, s, s * 0.1, k[3]); }
+    else if (key === 'plzen') { circ(p, x, y, s * 0.5, k[1], k[2], 0.15); circ(p, x, y, s * 0.2, k[2]); }
+    else if (key === 'alps') { c.beginPath(); c.moveTo(p.P(x - s * 0.6), p.PY(y + s * 0.2)); c.lineTo(p.P(x - s * 0.1), p.PY(y - s * 0.5)); c.lineTo(p.P(x + s * 0.2), p.PY(y - s * 0.1)); c.lineTo(p.P(x + s * 0.35), p.PY(y - s * 0.3)); c.lineTo(p.P(x + s * 0.6), p.PY(y + s * 0.2)); c.strokeStyle = k[0]; c.lineWidth = p.L(0.22); c.stroke(); ln(p, x - s * 0.5, y + s * 0.45, x + s * 0.5, y + s * 0.45, k[1], 0.2); }
+    else if (key === 'salzburg') { for (var t = 0; t < 3; t++) ln(p, x - s * 0.6, y - s * 0.3 + t * s * 0.3, x + s * 0.6, y - s * 0.3 + t * s * 0.3, k[2], 0.1); star4(p, x + s * 0.2, y, s * 0.3, k[0], 5, 0.45); }
+    else if (key === 'hallstatt') { ln(p, x - s * 0.7, y + s * 0.2, x + s * 0.7, y + s * 0.2, k[0], 0.15); circ(p, x + s * 0.3, y - s * 0.2, s * 0.14, k[3]); }
+    else star4(p, x, y, s * 0.5, k[3] || '#C89842');
+  }
+
+  /* ---------- 九章章首（直式設計，頁寬 100；H = 頁高） ---------- */
+  function stamp(p, x, y, w, h, key, bg, ink) {
+    var c = p.c;
+    p.shadow(true, 0.6, 0.2); p.rect(x, y, w, h, '#FFFFFF'); p.shadow(false);
+    for (var u = x + 0.6; u <= x + w; u += 1.2) { circ(p, u, y, 0.32, C.paper); circ(p, u, y + h, 0.32, C.paper); }
+    for (var v = y + 0.6; v <= y + h; v += 1.2) { circ(p, x, v, 0.32, C.paper); circ(p, x + w, v, 0.32, C.paper); }
+    var ix = x + 1.5, iy = y + 1.5, iw = w - 3, ih = h - 3, im = ARTI[key];
+    c.save(); c.beginPath(); c.rect(p.P(ix), p.PY(iy), p.L(iw), p.L(ih)); c.clip(); p.rect(ix, iy, iw, ih, bg);
+    if (im) { var ar = im.width / im.height, dh = ih * 1.05, dw = dh * ar; c.drawImage(im, p.P(ix + iw * 0.5 - dw * 0.58), p.PY(iy + ih - dh), p.L(dw), p.L(dh)); }
+    c.restore();
+    c.strokeStyle = ink; c.lineWidth = p.L(0.2); c.strokeRect(p.P(ix), p.PY(iy), p.L(iw), p.L(ih));
+  }
+  function postmark(p, x, y, r, col, l1, l2) {
+    p.rot(x, y, -0.16, function () {
+      circ(p, x, y, r, null, col, 0.28); circ(p, x, y, r - 1.1, null, col, 0.12);
+      p.text(l1, x, y - 1, r * 0.3, F.sans, 700, col, 'center', 0.2);
+      p.text(l2, x, y + r * 0.42, r * 0.34, F.fraun, 600, col, 'center');
+    });
+    var c = p.c; c.strokeStyle = col; c.lineWidth = p.L(0.2);
+    for (var k = 0; k < 3; k++) { c.beginPath(); for (var u = 0; u <= 10; u += 0.25) { var xx = x - r - 11 + u, yy = y - 1.5 + k * 1.5 + Math.sin(u * 1.4) * 0.45; if (u === 0) c.moveTo(p.P(xx), p.PY(yy)); else c.lineTo(p.P(xx), p.PY(yy)); } c.stroke(); }
+  }
+  function flourish(p, x, y, sx) {
+    var c = p.c, gold = '#B7883C', P = p.P, PY = p.PY;
+    c.save(); c.lineCap = 'round';
+    c.strokeStyle = gold; c.lineWidth = p.L(0.35); c.beginPath(); c.moveTo(P(x), PY(y + 34)); c.bezierCurveTo(P(x), PY(y + 12), P(x + sx * 4), PY(y + 3), P(x + sx * 17), PY(y + 2)); c.stroke();
+    c.beginPath(); c.arc(P(x + sx * 17), PY(y + 4.2), p.L(2.2), -Math.PI / 2, sx > 0 ? Math.PI * 0.6 : Math.PI * 0.4, sx < 0); c.stroke();
+    c.strokeStyle = '#8DB9AE'; c.lineWidth = p.L(0.7); c.beginPath(); c.moveTo(P(x + sx * 2.2), PY(y + 27)); c.bezierCurveTo(P(x + sx * 2.2), PY(y + 11), P(x + sx * 8), PY(y + 5.5), P(x + sx * 22), PY(y + 6.5)); c.stroke();
+    c.restore();
+    [[9, 9.5], [10.7, 8.4], [9.8, 11.2], [12, 10.4]].forEach(function (b) { circ(p, x + sx * b[0], y + b[1], 0.85, '#C0525A'); });
+    c.beginPath(); c.moveTo(P(x + sx * 4.5), PY(y + 15)); c.quadraticCurveTo(P(x + sx * 5.6), PY(y + 17.5), P(x + sx * 4.5), PY(y + 18.4)); c.quadraticCurveTo(P(x + sx * 3.4), PY(y + 17.5), P(x + sx * 4.5), PY(y + 15)); c.fillStyle = 'rgba(183,136,60,.35)'; c.fill(); c.strokeStyle = gold; c.lineWidth = p.L(0.15); c.stroke();
+  }
+  function hop(p, x, y, s) {
+    var c = p.c;
+    for (var i = 0; i < 4; i++) { c.beginPath(); c.ellipse(p.P(x), p.PY(y - s * 0.6 + i * s * 0.42), p.L(s * (0.55 - i * 0.08)), p.L(s * 0.32), 0, 0, Math.PI * 2); c.fillStyle = '#9AA65A'; c.fill(); c.strokeStyle = '#5E6B2E'; c.lineWidth = p.L(0.12); c.stroke(); }
+    ln(p, x, y - s * 1.1, x, y - s * 0.75, '#5E6B2E', 0.2);
+  }
+  function lyre(p, x, y, col) {
+    var c = p.c; c.save(); c.strokeStyle = col; c.lineWidth = p.L(0.28);
+    c.beginPath(); c.arc(p.P(x), p.PY(y), p.L(5.2), 0, Math.PI * 2); c.stroke();
+    c.lineWidth = p.L(0.38); c.beginPath(); c.moveTo(p.P(x - 2.4), p.PY(y - 3)); c.quadraticCurveTo(p.P(x - 3.5), p.PY(y + 2.6), p.P(x), p.PY(y + 3)); c.quadraticCurveTo(p.P(x + 3.5), p.PY(y + 2.6), p.P(x + 2.4), p.PY(y - 3)); c.stroke();
+    c.beginPath(); c.moveTo(p.P(x - 2.7), p.PY(y - 2.2)); c.lineTo(p.P(x + 2.7), p.PY(y - 2.2)); c.stroke();
+    c.lineWidth = p.L(0.12); for (var i = -1; i <= 1; i++) { c.beginPath(); c.moveTo(p.P(x + i * 0.9), p.PY(y - 2.2)); c.lineTo(p.P(x + i * 0.9), p.PY(y + 2.5)); c.stroke(); }
+    c.restore(); ln(p, x, y - 5.2, x, y - 9, col, 0.25);
+  }
+  var OPENER = {
+    praha: function (p, d, H) {
+      var c = p.c, gold = '#9A7330', pine = T.col[0], R = 41, cy = 8 + R, bot = H - 13;
+      c.beginPath(); c.moveTo(p.P(44), p.PY(bot)); c.lineTo(p.P(9), p.PY(bot)); c.lineTo(p.P(9), p.PY(cy)); c.arc(p.P(50), p.PY(cy), p.L(R), Math.PI, 0); c.lineTo(p.P(91), p.PY(bot)); c.lineTo(p.P(56), p.PY(bot));
+      c.strokeStyle = gold; c.lineWidth = p.L(0.25); c.stroke();
+      star4(p, 50, 16, 3.2, gold); star4(p, 50, 16, 1.6, gold, 4, 0.3);
+      p.text(pad2(d.id), 50, 40, 22, F.bodoni, 600, gold, 'center');
+      p.text(dmy(d), 50, 47, 3.1, F.sans, 500, gold, 'center', 0.5);
+      ln(p, 30, 50.5, 70, 50.5, gold, 0.12); star4(p, 50, 50.5, 0.9, gold, 4, 0.5);
+      p.text('Praha', 50, 63, 12, F.bodoni, 'italic 600', pine, 'center');
+      p.text(T.zh, 50, 72.5, 7.6, F.serif, 900, pine, 'center', 0.8);
+      art(p, 'praha', 13, 75, 74, bot - 5 - 75, 'b');
+      candle(p, 50, bot + 0.6, 1.7, gold);
+    },
+    wien: function (p, d, H) {
+      var red = T.col[1], blk = T.col[0], gold = T.col[2], dn = pad2(d.id), nw = textW(dn, 24, F.josef, 700);
+      p.text(dn, 7, 27, 24, F.josef, 700, red);
+      p.text(dmy(d, '. ').replace(/ (\d{4})$/, ' $1'), 7 + nw + 3, 20, 4, F.josef, 700, blk);
+      p.text('WIEN', 7, 47, fitSize('WIEN', F.archivo, 400, 22, 64), F.archivo, 400, blk);
+      ln(p, 76.5, 8, 76.5, 52, blk, 0.35);
+      p.vtext('維也納', 88, 8, 11.5, 12, 44, F.sans, 900, blk);
+      for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) p.rect(7 + i * 1.6, 52 + j * 1.6, 1.6, 1.6, i === 2 && j === 2 ? red : (i + j) % 2 ? C.paper : blk);
+      star4(p, 16.5, 54.4, 2.3, gold, 8, 0.45);
+      art(p, 'wien', 7, 59, 86, H - 59 - 13, 'b');
+    },
+    krumlov: function (p, d, H) {
+      var blue = T.col[0], red = T.col[1], dn = pad2(d.id), nw = textW(dn, 20, F.fraun, 'italic 800'), s = window.JournalAPI.dayDate(d).split('/');
+      p.text(dn, 7, 25, 20, F.fraun, 'italic 800', blue);
+      p.text(dmy(d, '.'), 7 + nw + 3, 18.5, 3.1, F.sans, 500, red, 'left', 0.3);
+      stamp(p, 70, 6, 23, 28, 'krumlov', T.col[3], blue);
+      postmark(p, 66.5, 30, 6.8, red, 'ČESKÝ KRUMLOV', s[1] + '.' + ROMAN[+s[0]] + '.' + tripYear().slice(2));
+      p.text('Český Krumlov', 7, 49, fitSize('Český Krumlov', F.fraun, 'italic 800', 13, 86), F.fraun, 'italic 800', blue);
+      p.text(T.zh, 7, 60, 9, F.kai, 700, blue, 'left', 0.8);
+      art(p, 'krumlov', 7, 63, 86, H - 63 - 13, 'b');
+    },
+    karlovy: function (p, d, H) {
+      var teal = T.col[0], gold = T.col[3];
+      flourish(p, 7, 5, 1); flourish(p, 93, 5, -1);
+      p.text(pad2(d.id), 50, 26, 15, F.corm, 600, gold, 'center');
+      p.text(dmy(d), 50, 32, 2.9, F.sans, 500, gold, 'center', 0.6);
+      ln(p, 38, 35.5, 62, 35.5, gold, 0.12);
+      p.text('Karlovy Vary', 50, 48, fitSize('Karlovy Vary', F.corm, 'italic 600', 14.5, 74), F.corm, 'italic 600', teal, 'center');
+      ln(p, 22, 53.6, 31, 53.6, teal, 0.12); ln(p, 69, 53.6, 78, 53.6, teal, 0.12);
+      p.text('Mariánské Lázně', 50, 55, 5, F.corm, 'italic 600', teal, 'center');
+      p.text(T.zh, 50, 65, 7.6, F.serif, 700, teal, 'center', 0.9);
+      art(p, 'karlovy', 6, 68, 88, H - 68 - 12, 'b');
+    },
+    plzen: function (p, d, H, pg) {
+      var g = T.col[0], red = T.col[1], gold = T.col[2], c = p.c, cy = 50, rx = 41, ry = 44, e = function (a, b, f, s, w) { c.beginPath(); c.ellipse(p.P(50), p.PY(cy), p.L(a), p.L(b), 0, 0, Math.PI * 2); if (f) { c.fillStyle = f; c.fill(); } if (s) { c.strokeStyle = s; c.lineWidth = p.L(w); c.stroke(); } };
+      e(rx, ry, g); e(rx - 0.8, ry - 0.8, null, gold, 0.18); e(rx - 3, ry - 3, '#FBF6E8'); e(rx - 4.2, ry - 4.2, null, gold, 0.18);
+      hop(p, 8.5, cy - 2, 2.4); hop(p, 91.5, cy - 2, 2.4);
+      circ(p, 50, cy - ry + 1, 5, red, gold, 0.35);
+      p.text(pad2(d.id), 50, cy - ry + 2.8, 5, F.fraun, 900, '#FFFFFF', 'center');
+      p.text(dmy(d), 50, cy - ry + 12, 3.2, F.fraun, 600, g, 'center', 0.2);
+      p.text('PLZEŇ', 50, cy - ry + 26, fitSize('PLZEŇ', F.fraun, 900, 14, 56), F.fraun, 900, g, 'center');
+      p.text(T.zh, 50, cy - ry + 35, 7, F.serif, 900, g, 'center', 0.8);
+      art(p, 'plzen', 17, cy - ry + 37, 66, 42, 'c');
+      p.text('— 1842 —', 50, cy + ry - 6.5, 3.4, F.fraun, 600, gold, 'center', 0.3);
+      if (pg.budvar) {
+        p.text('午餐・捷克百威', 50, cy + ry + 10, 6.2, F.serif, 900, red, 'center', 0.4);
+        p.text('Budějovický Budvar', 50, cy + ry + 15.5, 4, F.fraun, 'italic 700', red, 'center');
+      }
+    },
+    alps: function (p, d, H) {
+      var dk = T.col[0], red = T.col[3], dn = pad2(d.id), nw = textW(dn, 12, F.barlow, 'italic 800');
+      p.text(dn, 7, 17, 12, F.barlow, 'italic 800', red);
+      p.text(dmy(d, ' '), 7 + nw + 2, 13, 4.4, F.barlow, 700, dk);
+      ln(p, 7 + nw + 2, 15, 70, 15, red, 0.45);
+      p.text('KÖNIGSSEE', 7, 32, fitSize('KÖNIGSSEE', F.barlow, 900, 15, 86), F.barlow, 900, dk);
+      p.text(T.zh, 7, 43, 9, F.sans, 900, dk, 'left', 0.4);
+      art(p, 'alps', 7, 45, 86, H - 45 - 36, 'c');
+      var by = H - 33; p.rect(7, by, 86, 19, dk);
+      ln(p, 11, by + 6, 17, by + 13, '#FFFFFF', 0.6); ln(p, 17, by + 6, 11, by + 13, '#FFFFFF', 0.6);
+      p.rect(10, by + 5, 3, 1.6, '#FFFFFF'); p.rect(15, by + 5, 3, 1.6, '#FFFFFF');
+      p.text('貝希特斯加登鹽礦', 21, by + 9, 4.6, F.sans, 900, '#FFFFFF', 'left', 0.2);
+      p.text('Salzbergwerk Berchtesgaden', 21, by + 14, 3, F.barlow, 'italic 600', '#FFFFFF');
+    },
+    salzburg: function (p, d, H) {
+      var w = T.col[0], gold = T.col[2], c = p.c;
+      c.strokeStyle = w; c.lineWidth = p.L(0.3); c.strokeRect(p.P(7), p.PY(6), p.L(86), p.L(H - 19)); c.lineWidth = p.L(0.12); c.strokeRect(p.P(8.2), p.PY(7.2), p.L(83.6), p.L(H - 21.4));
+      lyre(p, 50, 20, gold);
+      p.text('Salzburg', 50, 41, fitSize('Salzburg', F.corm, 'italic 600', 17, 76), F.corm, 'italic 600', w, 'center');
+      p.text(T.zh, 50, 50, 6, F.serif, 600, w, 'center', 1.4);
+      ln(p, 18, 54.3, 30, 54.3, w, 0.12); ln(p, 70, 54.3, 82, 54.3, w, 0.12);
+      p.text('ADVENT IN SALZBURG', 50, 55.2, 2.4, F.sans, 500, w, 'center', 0.9);
+      p.text(pad2(d.id), 50, 64.5, 8, F.corm, 'italic 600', w, 'center');
+      p.text(dmy(d), 50, 69, 2.7, F.sans, 500, w, 'center', 0.5);
+      for (var i = 0; i < 5; i++) ln(p, 26, 71.6 + i * 0.55, 74, 71.6 + i * 0.55, gold, 0.1);
+      star4(p, 76.5, 72.7, 1.4, gold, 5, 0.45);
+      art(p, 'salzburg', 10, 76, 80, H - 76 - 16, 'b');
+    },
+    hallstatt: function (p, d, H) {
+      var ink = T.col[0], lav = T.col[1], amb = T.col[3], c = p.c, dn = pad2(d.id);
+      p.text(dn, 50, 25, 15, F.bodoni, 400, lav, 'center');
+      c.save(); c.beginPath(); c.rect(0, p.PY(25.4), c.canvas.width, p.L(4.2)); c.clip(); c.globalAlpha = 0.22;
+      c.translate(0, p.PY(25.4) * 2); c.scale(1, -1); p.text(dn, 50, 25, 15, F.bodoni, 400, lav, 'center'); c.restore();
+      ln(p, 38, 25.6, 62, 25.6, lav, 0.1);
+      p.text(dmy(d), 50, 36, 3, F.sans, 500, ink, 'center', 0.9);
+      p.text('Hallstatt', 50, 51, fitSize('Hallstatt', F.bodoni, 400, 15.5, 80), F.bodoni, 400, ink, 'center');
+      p.text(T.zh, 50, 59, 5.5, F.serif, 500, ink, 'center', 1.3);
+      star4(p, 82, 15, 1.8, amb);
+      art(p, 'hallstatt', 4, 61, 92, H - 61 - 11, 'b');
+    },
+    home: function (p, d, H, pg) {
+      var arr = !!pg.arrival, nav = T.col[0], red = T.col[1], sky = T.col[2], gold = T.col[3], hc = arr ? red : nav, c = p.c;
+      var x0 = 8, y0 = 6, w = 84, h = H - 20, ny = y0 + h - 27;
+      p.rect(x0, y0, w, h, '#F4EFE2'); c.strokeStyle = nav; c.lineWidth = p.L(0.25); c.strokeRect(p.P(x0), p.PY(y0), p.L(w), p.L(h));
+      p.rect(x0, y0, w, 11, hc);
+      [x0, x0 + w].forEach(function (nx) { circ(p, nx, ny, 2.2, C.paper); c.beginPath(); c.arc(p.P(nx), p.PY(ny), p.L(2.2), nx === x0 ? -Math.PI / 2 : Math.PI / 2, nx === x0 ? Math.PI / 2 : Math.PI * 1.5); c.strokeStyle = nav; c.lineWidth = p.L(0.25); c.stroke(); });
+      p.text(pad2(d.id), x0 + 4, y0 + 8.3, 6, F.fraun, 700, '#FFFFFF');
+      ln(p, x0 + 14, y0 + 2.6, x0 + 14, y0 + 8.6, 'rgba(255,255,255,.8)', 0.2);
+      p.text(dmy(d, ' '), x0 + w - 4, y0 + 8, 4.4, F.fraun, 600, '#FFFFFF', 'right', 0.2);
+      ln(p, x0 + 3, y0 + 12.8, x0 + w - 3, y0 + 12.8, sky, 0.4);
+      var route = arr ? 'VIE → TPE' : 'TPE → VIE';
+      p.text(route, 50, y0 + 27, fitSize(route, F.archivo, 400, 13, w - 12), F.archivo, 400, nav, 'center');
+      ln(p, x0 + 5, y0 + 31, 46, y0 + 31, sky, 0.35); ln(p, x0 + 5, y0 + 32, 46, y0 + 32, sky, 0.35);
+      ln(p, 54, y0 + 31, x0 + w - 5, y0 + 31, sky, 0.35); ln(p, 54, y0 + 32, x0 + w - 5, y0 + 32, sky, 0.35);
+      star4(p, 50, y0 + 31.5, 2.4, gold, 5, 0.45);
+      p.text(arr ? '回到桃園' : '桃園出發', 50, y0 + 42, 7.6, F.sans, 900, nav, 'center', 0.8);
+      art(p, 'home', x0 + 5, y0 + 45, w - 10, ny - 3 - (y0 + 45), 'c');
+      for (var u = x0 + 4; u <= x0 + w - 4; u += 1.1) circ(p, u, ny, 0.17, nav);
+      if (arr) {
+        p.text('聖誕快樂', 46, ny + 15, 8, F.kai, 700, red, 'center', 0.5);
+        p.text('ARRIVAL', x0 + w - 4, ny + 19, 2.6, F.fraun, 'italic 600', nav, 'right', 0.5);
+      } else {
+        holly(p, 30, ny + 12.5, 2.1);
+        p.text('DEPARTURE', 55, ny + 14, 3.4, F.fraun, 'italic 600', nav, 'center', 0.8);
+        ln(p, x0 + 4, ny + 13, 24, ny + 13, sky, 0.35); ln(p, 74, ny + 13, x0 + w - 4, ny + 13, sky, 0.35);
+      }
+    }
+  };
+  // 章首頁（直式整頁；橫式時左邊放縮小的章首、右邊列出這一章去了哪些地方）
+  function drawOpen(p, bk, pg) {
+    var H = bk.H, c = p.c, A = window.JournalAPI;
+    p.bg(C.paper);
+    if (!bk.size.land) { OPENER[pg.city](p, pg.day, H, pg); return; }
+    var vh = 133.33, k = H / vh * 0.94, ox = 5, oy = (H - vh * k) / 2;
+    c.save(); c.translate(p.P(ox) - k * p.P(0), p.PY(oy) - k * p.PY(0)); c.scale(k, k); OPENER[pg.city](p, pg.day, vh, pg); c.restore();
+    var x = ox + 100 * k + 7, w = bk.PW - x - 7, y = 24;
+    p.text((pg.day.label || '').toUpperCase() + '　' + A.dayDate(pg.day), x, y, 2.8, F.sans, 700, T.col[0], 'left', 0.3);
+    ln(p, x, y + 2.5, x + w, y + 2.5, T.col[0], 0.2); y += 10;
+    (pg.places || []).slice(0, 9).forEach(function (t) {
+      mark(p, x + 1.5, y - 1.3, 2.4);
+      p.text(clamp(wrap(t, 3.4, F.sans, 500, w - 6), 1)[0], x + 5, y, 3.4, F.sans, 500, C.ink); y += 6.4;
+    });
+  }
+
+  /* ---------- 封面：九扇窗 ---------- */
+  function archPath(p, x, y, w, h) { var c = p.c, r = w / 2; c.beginPath(); c.moveTo(p.P(x), p.PY(y + h)); c.lineTo(p.P(x), p.PY(y + r)); c.arc(p.P(x + r), p.PY(y + r), p.L(r), Math.PI, 0); c.lineTo(p.P(x + w), p.PY(y + h)); c.closePath(); }
+  function dateSpan() { var A = window.JournalAPI, a = A.dayDate(DAYS[0]).split('/'), b = A.dayDate(DAYS[DAYS.length - 1]).split('/'); return a[1] + ' — ' + b[1] + '　' + ROMAN[+b[0]] + '　' + tripYear(); }
+  function drawCover(p, bk, o, img, Wc) {
+    var H = bk.H, c = p.c, gold = '#E2BE6E', land = Wc > H * 1.1;
+    p.bg('#082E21');
+    var rs = rnd('linen'); c.save(); c.globalAlpha = 0.05; c.strokeStyle = '#FFFFFF'; c.lineWidth = p.L(0.08);
+    for (var i = 0; i < 160; i++) { var yy = rs() * H; c.beginPath(); c.moveTo(p.P(p.rx0), p.PY(yy)); c.lineTo(p.P(p.rx1), p.PY(yy + (rs() - 0.5))); c.stroke(); }
+    c.restore();
+    var gx, gy, gw, gh;
+    if (!land) {
+      var ts = fitSize(o.title, F.serif, 900, 9.6, 86); p.text(o.title, Wc / 2, 15, ts, F.serif, 900, gold, 'center', ts * 0.05);
+      gx = 6; gy = 20; gw = 88; gh = H - 36;
+      p.text(dateSpan(), Wc / 2, H - 7.5, 4, F.bodoni, 400, gold, 'center', 0.6);
+    } else {
+      gh = H - 16; gw = Math.min(Wc * 0.6, gh * 0.95); gx = Wc - 7 - gw; gy = 8;
+      var tw = gx - 14, tl = wrap(o.title, 8, F.serif, 900, tw);
+      if (tl.length > 3) tl = clamp(wrap(o.title, 6, F.serif, 900, tw), 3);
+      var tsz = tl.length > 3 ? 6 : 8;
+      tl.forEach(function (l, k) { p.text(l, 7, 26 + k * tsz * 1.3, tsz, F.serif, 900, gold, 'left', 0.4); });
+      p.text(dateSpan(), 7, H - 9, fitSize(dateSpan(), F.bodoni, 400, 3.6, tw - 4), F.bodoni, 400, gold, 'left', 0.3);
+    }
+    if (img) {   // 自己選的封面照片：放在金框裡，完整不裁切
+      var k0 = Math.min(gw / img.width, gh / img.height), iw = img.width * k0, ih = img.height * k0, ix = gx + (gw - iw) / 2, iy = gy + (gh - ih) / 2;
+      p.img(img, ix, iy, iw, ih); c.strokeStyle = gold; c.lineWidth = p.L(0.4); c.strokeRect(p.P(ix - 1), p.PY(iy - 1), p.L(iw + 2), p.L(ih + 2));
+      return;
+    }
+    var gap = 1.6, cw = (gw - 2 * gap) / 3, ch = (gh - 2 * gap) / 3;
+    ORDER.forEach(function (key, n) {
+      var x = gx + (n % 3) * (cw + gap), y = gy + Math.floor(n / 3) * (ch + gap);
+      c.save(); archPath(p, x, y, cw, ch); c.clip();
+      var g = c.createLinearGradient(0, p.PY(y), 0, p.PY(y + ch)); g.addColorStop(0, TH[key].sky); g.addColorStop(1, hexA(TH[key].sky, 0.75));
+      p.rect(x, y, cw, ch, '#FBF6EA'); c.fillStyle = g; c.fillRect(p.P(x), p.PY(y), p.L(cw), p.L(ch));
+      var dark = /^#(0|1|7|8)/.test(TH[key].sky);
+      if (dark) { var r2 = rnd('st' + key); for (var s = 0; s < 14; s++) circ(p, x + r2() * cw, y + r2() * ch * 0.45, 0.12 + r2() * 0.18, 'rgba(255,240,200,.75)'); }
+      art(p, key, x - cw * 0.1, y + ch * 0.18, cw * 1.2, ch * 0.84, 'b');
+      c.restore();
+      archPath(p, x, y, cw, ch); c.strokeStyle = gold; c.lineWidth = p.L(0.45); c.stroke();
+      archPath(p, x + 0.7, y + 0.7, cw - 1.4, ch - 1.4); c.strokeStyle = hexA('#E2BE6E', 0.45); c.lineWidth = p.L(0.12); c.stroke();
+    });
+    for (var a = 1; a <= 2; a++) for (var b = 1; b <= 2; b++) star4(p, gx + a * (cw + gap) - gap / 2, gy + b * (ch + gap) - gap / 2, 1.5, gold, 4, 0.3);
+  }
+
+  // 扉頁：照片完整放在版心，下方是標語
+  function drawInside(p, bk, o, img) {
+    var H = bk.H, PW = bk.PW, land = bk.size.land, pine = TH.praha.col[0], gold = '#9A7330';
+    p.bg(C.paper);
+    var lines = String(o.slogan || DEF_SLOGAN).replace(/([，、])/g, '$1\u0001').split('\u0001').filter(Boolean);
+    if (!land) {
+      if (img) { var k = Math.min(86 / img.width, (H * 0.6) / img.height), iw = img.width * k, ih = img.height * k; p.img(img, 7 + (86 - iw) / 2, 8 + (H * 0.6 - ih) / 2, iw, ih); }
+      var y = 8 + H * 0.6 + 14;
+      star4(p, 50, y - 7, 1.6, gold);
+      lines.forEach(function (l) { clamp(wrap(l, 4.4, F.serif, 700, 80), 2).forEach(function (s) { p.text(s, 50, y, 4.4, F.serif, 700, pine, 'center', 0.3); y += 6.6; }); });
+      p.text('Frohe Weihnachten · Veselé Vánoce', 50, Math.min(H - 12, y + 4), 3.6, F.corm, 'italic 600', gold, 'center');
+    } else {
+      var bw = PW * 0.58;
+      if (img) { var k2 = Math.min((bw - 7) / img.width, (H - 16) / img.height), iw2 = img.width * k2, ih2 = img.height * k2; p.img(img, 7 + (bw - 7 - iw2) / 2, 8 + (H - 16 - ih2) / 2, iw2, ih2); }
+      var x = bw + 8, w = PW - x - 8, y2 = H * 0.36;
+      star4(p, x + w / 2, y2 - 8, 1.6, gold);
+      lines.forEach(function (l) { clamp(wrap(l, 4.2, F.serif, 700, w), 3).forEach(function (s) { p.text(s, x + w / 2, y2, 4.2, F.serif, 700, pine, 'center', 0.3); y2 += 6.4; }); });
+      p.text('Frohe Weihnachten · Veselé Vánoce', x + w / 2, y2 + 5, 3.2, F.corm, 'italic 600', gold, 'center');
+    }
+  }
+
+  // 封底：松綠布面中央一枚行李吊牌（燭光、冷杉、小飛機）
+  function drawEnd(p, bk, o, imgs) {
+    var H = bk.H, PW = bk.PW, c = p.c, A = window.JournalAPI, gold = '#E2BE6E';
+    p.bg('#082E21');
+    var rs = rnd('linen2'); c.save(); c.globalAlpha = 0.05; c.strokeStyle = '#FFFFFF'; c.lineWidth = p.L(0.08);
+    for (var i = 0; i < 160; i++) { var yy = rs() * H; c.beginPath(); c.moveTo(p.P(p.rx0), p.PY(yy)); c.lineTo(p.P(p.rx1), p.PY(yy + (rs() - 0.5))); c.stroke(); }
+    c.restore();
+    var cx = PW / 2;
+    if (imgs[0]) {
+      var bw = Math.min(70, PW - 30), bh = H - 46, k = Math.min(bw / imgs[0].width, bh / imgs[0].height), iw = imgs[0].width * k, ih = imgs[0].height * k, ix = cx - iw / 2, iy = 16 + (bh - ih) / 2;
+      p.img(imgs[0], ix, iy, iw, ih); c.strokeStyle = gold; c.lineWidth = p.L(0.4); c.strokeRect(p.P(ix - 1), p.PY(iy - 1), p.L(iw + 2), p.L(ih + 2));
+    } else {
+      var tw = 24, th = 37, tx = cx - tw / 2, ty = H * 0.5 - th / 2, cut = 5;
+      var tag = function (inset) { c.beginPath(); c.moveTo(p.P(tx + cut + inset), p.PY(ty + inset)); c.lineTo(p.P(tx + tw - cut - inset), p.PY(ty + inset)); c.lineTo(p.P(tx + tw - inset), p.PY(ty + cut + inset)); c.lineTo(p.P(tx + tw - inset), p.PY(ty + th - inset)); c.lineTo(p.P(tx + inset), p.PY(ty + th - inset)); c.lineTo(p.P(tx + inset), p.PY(ty + cut + inset)); c.closePath(); };
+      tag(0); c.fillStyle = '#0B3A2A'; c.fill(); c.strokeStyle = gold; c.lineWidth = p.L(0.4); c.stroke();
+      tag(1.2); c.lineWidth = p.L(0.14); c.stroke();
+      circ(p, cx, ty + 4, 1.3, '#082E21', gold, 0.3);
+      c.strokeStyle = gold; c.lineWidth = p.L(0.35); c.beginPath(); c.moveTo(p.P(cx), p.PY(ty + 2.7)); c.bezierCurveTo(p.P(cx - 2), p.PY(ty - 4), p.P(cx - 9), p.PY(ty - 6), p.P(cx - 11), p.PY(ty - 3)); c.stroke();
+      c.beginPath(); c.moveTo(p.P(cx), p.PY(ty + 2.7)); c.bezierCurveTo(p.P(cx + 2), p.PY(ty - 4), p.P(cx + 9), p.PY(ty - 6), p.P(cx + 11), p.PY(ty - 3)); c.stroke();
+      c.beginPath(); c.ellipse(p.P(cx - 3), p.PY(ty - 2.5), p.L(3), p.L(1.4), -0.3, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.ellipse(p.P(cx + 3), p.PY(ty - 2.5), p.L(3), p.L(1.4), 0.3, 0, Math.PI * 2); c.stroke();
+      // 小飛機
+      c.save(); c.translate(p.P(cx + 3), p.PY(ty + 10)); c.rotate(-0.18); c.fillStyle = gold;
+      c.beginPath(); c.ellipse(0, 0, p.L(3.2), p.L(0.45), 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(p.L(0.4), 0); c.lineTo(p.L(-1.2), p.L(2)); c.lineTo(p.L(-1.8), p.L(2)); c.lineTo(p.L(-0.8), 0); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(p.L(-2.4), 0); c.lineTo(p.L(-3.1), p.L(-1.1)); c.lineTo(p.L(-3.4), p.L(-1.1)); c.lineTo(p.L(-3), 0); c.closePath(); c.fill();
+      c.restore();
+      // 燭光與冷杉
+      var g = c.createRadialGradient(p.P(cx), p.PY(ty + 21), 0, p.P(cx), p.PY(ty + 21), p.L(7)); g.addColorStop(0, 'rgba(255,220,140,.35)'); g.addColorStop(1, 'rgba(255,220,140,0)');
+      c.fillStyle = g; c.fillRect(p.P(tx), p.PY(ty + 12), p.L(tw), p.L(18));
+      candle(p, cx, ty + 31, 2.6, gold, '#F4E7C6');
+      [[-1, 0.35], [1, -0.35]].forEach(function (s) {
+        c.strokeStyle = '#6E9A6A'; c.lineWidth = p.L(0.25);
+        var bx = cx + s[0] * 2, by = ty + 30.5; c.beginPath(); c.moveTo(p.P(bx), p.PY(by)); c.lineTo(p.P(bx + s[0] * 8), p.PY(by - 3)); c.stroke();
+        for (var n = 1; n <= 6; n++) { var px = bx + s[0] * n * 1.2, py = by - n * 0.42; c.beginPath(); c.moveTo(p.P(px), p.PY(py)); c.lineTo(p.P(px + s[0] * 0.8), p.PY(py - 1.2)); c.moveTo(p.P(px), p.PY(py)); c.lineTo(p.P(px + s[0] * 0.9), p.PY(py + 0.9)); c.stroke(); }
+      });
+      circ(p, cx - 4.2, ty + 30.2, 0.55, '#C23A32'); circ(p, cx - 3.3, ty + 30.8, 0.55, '#C23A32'); circ(p, cx + 3.9, ty + 30.4, 0.55, '#C23A32');
+    }
+    p.text(o.title, cx, H - 17, fitSize(o.title, F.serif, 900, 4.4, PW - 20), F.serif, 900, gold, 'center', 0.3);
+    p.text(dateSpan(), cx, H - 12, 2.8, F.bodoni, 400, gold, 'center', 0.4);
+    p.text('Made with 相約奧捷', cx, H - 7, 2.2, F.josef, 400, hexA('#E2BE6E', 0.7), 'center', 0.3);
+  }
+
   function folio(p, n) {   // 頁碼：左頁在左下、右頁在右下
     if (n == null) return;
-    var right = p.rightPage, y = p.H - 4.2, num = (n < 10 ? '0' : '') + n;
-    if (right) { smallMast(p, p.W - 18, y, 2.4, C.soft); p.text(num, p.W - 4, y, 2.6, LAT, 700, C.soft, 'right'); }
-    else { p.text(num, 4, y, 2.6, LAT, 700, C.soft); smallMast(p, 9.5, y, 2.4, C.soft); }
+    var y = p.H - 6.2, num = (n < 10 ? '0' : '') + n;
+    if (p.rightPage) p.text(num, p.W - 7, y, 2.45, F.sans, 500, C.soft, 'right', 0.2);
+    else p.text(num, 7, y, 2.45, F.sans, 500, C.soft, 'left', 0.2);
   }
 
   /* ---------- 照片框、便條卡 ---------- */
@@ -248,15 +629,14 @@
   // 為這一頁有說明的照片編號
   function numberCaps(recs) { capNo = {}; var k = 0; recs.forEach(function (r) { if (r && capText(r) && !capNo[r.id]) capNo[r.id] = ++k; }); return recs.filter(function (r) { return r && capNo[r.id]; }).sort(function (a, b) { return capNo[a.id] - capNo[b.id]; }); }
   function badge(p, n, x, y) {
-    var c = p.c; c.fillStyle = 'rgba(126,139,58,.92)'; c.beginPath(); c.arc(p.P(x), p.PY(y), p.L(1.9), 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#FFFFFF'; c.lineWidth = p.L(0.25); c.stroke();
-    p.text(String(n), x, y + 0.85, 2.3, LAT, 700, '#FFFFFF', 'center');
+    var c = p.c; c.fillStyle = C.olive; c.beginPath(); c.arc(p.P(x), p.PY(y), p.L(1.6), 0, Math.PI * 2); c.fill();
+    p.text(String(n), x, y + 0.75, 2.1, F.sans, 700, '#FFFFFF', 'center');
   }
   // 頁面底部的說明區
   function drawCapBlock(p, list, x, w, yBottom) {
     if (!list.length) return;
     var h = capBlockH(list, w), y = yBottom - h + 2.6;
-    p.rect(x, y - 2.4, w, 0.2, 'rgba(126,139,58,.5)');
+    p.rect(x, y - 2.4, w, 0.15, hexA(C.olive, 0.45));
     list.forEach(function (r) {
       var ls = capEntryLines(r, w);
       badge(p, capNo[r.id], x + 1.9, y + CL * 0.55 - 1.3);
@@ -264,61 +644,43 @@
         var last = i === ls.length - 1, attr = '（' + who(r) + '）';
         if (last && l.slice(-attr.length) === attr) {
           var body = l.slice(0, l.length - attr.length);
-          p.text(body, x + 5, y + 1.6, CS, SANS, 400, C.ink);
+          p.text(body, x + 5, y + 1.6, CS, SANS, 400, C.soft);
           p.text(attr, x + 5 + textW(body, CS, SANS, 400), y + 1.6, CS * 0.92, SANS, 700, attrCol(r));
-        } else p.text(l, x + 5, y + 1.6, CS, SANS, 400, C.ink);
+        } else p.text(l, x + 5, y + 1.6, CS, SANS, 400, C.soft);
         y += CL;
       });
     });
   }
   // 拍立得：白框＋下緣寫說明與「誰拍」，可傾斜、貼紙膠帶
-  function polaroid(p, img, r, x, y, w, h, rot, tapeCol) {
-    var cx = x + w / 2, cy = y + h / 2;
-    p.rot(cx, cy, rot || 0, function () {
-      p.shadow(true, 1.6, 0.6); p.rect(x - PF, y - PF, w + 2 * PF, h + PF + CAP, '#FFFFFF'); p.shadow(false);
-      p.img(img, x, y, w, h);
-      var ty = y + h + 4.1;   // 照片上不標誰拍，拍攝者只寫在頁尾說明裡
-      if (capNo[r.id]) badge(p, capNo[r.id], x + 2.1, ty - 0.9);
-      if (tapeCol) tape(p, cx, y - PF + 0.3, Math.min(14, w * 0.38), (rot || 0) * -3 + 0.04, tapeCol);
-    });
+  // 照片：平放、無框、無陰影；說明編號放在照片左下方
+  function polaroid(p, img, r, x, y, w, h) {
+    p.img(img, x, y, w, h);
+    if (capNo[r.id]) badge(p, capNo[r.id], x + 1.6, y + h + 2.8);
   }
   // 便條卡（牛皮紙；重點見聞改成奶油黃＋紅色「重點」章）
   var NS = 2.75, NL = 4.15;
   function noteGeom(r, w, lines) { return 7.2 + lines.length * NL + 5.4; }
   function card(p, it, x, y, w, h) {
-    var r = it.r, c = p.c, star = r.star;
-    p.rot(x + w / 2, y + h / 2, it.rot || 0, function () {
-      p.shadow(true, 1.2, 0.4); p.rect(x, y, w, h, r.infoBox ? '#E3EEDF' : star ? '#FFF1BF' : C.kraft); p.shadow(false);
-      // 上緣打孔
-      c.fillStyle = 'rgba(255,253,248,.95)';
-      for (var i = 0; i < Math.floor(w / 3.2); i++) { c.beginPath(); c.arc(p.P(x + 2 + i * 3.2), p.PY(y + 1.8), p.L(0.55), 0, Math.PI * 2); c.fill(); }
-      var label = it.cont ? '（續）' : (it.label || 'Memo');
-      p.text(label, x + w / 2, y + 6.1, 3.1, r.infoBox ? SANS : HAND, 700, r.infoBox ? C.oliveD : star ? C.red : '#6E5B45', 'center');
-      p.rect(x + 2.5, y + 7.2, w - 5, 0.18, star ? 'rgba(178,58,48,.45)' : C.kraftD);
-      p.lines(it.lines, x + 3, y + 7.4 + NL * 0.82, NS, NL, SANS, 400, C.ink);
-      if (it.attr && !r.infoBox) p.text('（' + who(r) + (r.capCard ? '）' : ' 說）'), x + w - 3, y + h - 2.1, 2.3, SANS, 700, attrCol(r), 'right');
-      if (star && !it.cont) {
-        p.rot(x + w - 4.5, y + 4.2, 0.18, function () {
-          c.strokeStyle = C.red; c.lineWidth = p.L(0.35); c.beginPath(); c.arc(p.P(x + w - 4.5), p.PY(y + 4.2), p.L(3.3), 0, Math.PI * 2); c.stroke();
-          p.text('重點', x + w - 4.5, y + 5.1, 2.3, SERIF, 900, C.red, 'center');
-        });
-      }
-    });
+    var r = it.r, star = r.star, ink = C.olive;
+    p.rect(x, y, w, h, r.infoBox ? hexA(ink, 0.05) : star ? hexA(C.red, 0.06) : hexA(ink, 0.035));
+    p.rect(x, y, w, 0.35, star ? C.red : ink);
+    var label = it.cont ? '（續）' : (it.label || 'Memo');
+    p.text(label, x + 3, y + 5.6, 2.5, F.sans, 700, star ? C.red : ink, 'left', 0.3);
+    if (star && !it.cont) star4(p, x + w - 3.5, y + 4.4, 1.5, C.red, 5, 0.45);
+    p.lines(it.lines, x + 3, y + 7.4 + NL * 0.82, NS, NL, SANS, 400, C.ink);
+    if (it.attr && !r.infoBox) p.text('— ' + who(r), x + w - 3, y + h - 2.1, 2.3, F.sans, 500, attrCol(r), 'right');
   }
   // 地點標題：大號碼＋地點名稱＋虛線
   function placeHead(p, it, x, y, w) {
-    var c = p.c, pl = it.pl, tx = x;
-    if (pl.kind === 'stop') {
-      p.text('奧捷note', x + 0.2, y + 2.2, 1.6, LOGO, 400, C.olive);
-      p.text(String(pl.n), x + 1, y + 9.4, 8.5, SERIF, 400, C.olive);
-      tx = x + 4 + textW(String(pl.n), 8.5, SERIF, 400);
-    } else { (pl.kind === 'meal' ? maple : ginkgo)(p, x + 3, y + 6.6, 3.2, -0.3); tx = x + 7.5; }
-    var name = clamp(wrap(pl.label, 4.4, SANS, 700, x + w - tx - 2), 1)[0];
-    p.text(name, tx, y + 7.2, 4.4, SANS, 700, C.ink);
-    var kick = pl.kind === 'stop' ? 'Stop ' + pl.n : pl.kind === 'meal' ? 'Gourmet' : pl.kind === 'hotel' ? 'Hotel' : 'Memo';
-    p.text(kick, tx + 0.2, y + 2.9, 2.6, HAND, 700, C.olive);
-    var lx = tx + textW(name, 4.4, SANS, 700) + 2;
-    if (lx < x + w - 4) { c.save(); c.setLineDash([p.L(0.8), p.L(0.8)]); c.strokeStyle = C.olive; c.lineWidth = p.L(0.25); c.beginPath(); c.moveTo(p.P(lx), p.PY(y + 6)); c.lineTo(p.P(x + w), p.PY(y + 6)); c.stroke(); c.restore(); }
+    var pl = it.pl, ink = C.olive, tx = x;
+    if (pl.kind === 'stop') { p.text(pad2(pl.n), x, y + 8.2, 6.4, F.bodoni, 400, ink); tx = x + 3 + textW(pad2(pl.n), 6.4, F.bodoni, 400); }
+    else { mark(p, x + 2, y + 5.8, 3); tx = x + 6; }
+    var name = clamp(wrap(pl.label, 4.4, F.serif, 900, x + w - tx - 2), 1)[0];
+    p.text(name, tx, y + 7.6, 4.4, F.serif, 900, C.ink);
+    var kick = pl.kind === 'stop' ? 'STOP ' + pl.n : pl.kind === 'meal' ? 'GOURMET' : pl.kind === 'hotel' ? 'HOTEL' : 'MEMO';
+    p.text(kick, tx + 0.1, y + 2.6, 2.1, F.josef, 700, ink, 'left', 0.5);
+    var lx = tx + textW(name, 4.4, F.serif, 900) + 2.5;
+    if (lx < x + w - 4) ln(p, lx, y + 6.3, x + w, y + 6.3, hexA(ink, 0.5), 0.15);
   }
 
   /* ---------- 排版：瀑布流（N 欄），依時間把地點標題、照片、見聞排進頁面 ---------- */
@@ -527,25 +889,49 @@
       var L = [{ t: 'cover', photo: cover }];
       L.push({ t: 'inside', photo: o.insideBlob ? { id: '__inside', blob: o.insideBlob } : (size.land ? (pick(land) || pick()) : (pick(tall) || pick())) });
       var toc = { t: 'toc', photos: [] }; L.push(toc);
+      var lastCity = null, homeBack = false;
       DAYS.forEach(function (day) {
         var its = items.filter(function (r) { return (A.effDay ? A.effDay(r) : r.day) === day.id; }).sort(A.byTime);
         if (!its.length) return;
         var dayPhotos = its.filter(A.isPhoto);
-        var free = dayPhotos.filter(function (r) { return !used[r.id]; });
+        // 每個地點歸到一座城市（一天可能換兩、三座城），依行程先後排成「城市段落」
+        var al = DAYCITY[day.id] || ['wien'];
+        var tOf = function (r) { return Date.parse(String(r.takenAt || r.addedAt || '').slice(0, 19)) || 0; };
+        var raw = A.groupsFor(day, its).map(function (g, gi) {
+          var nm = (g.place.name || '') + ' ' + (A.placeTitle(g.place) || ''), ct = null;
+          for (var q = 0; q < al.length; q++) if (KEYS[al[q]].test(nm)) { ct = al[q]; break; }
+          if (!ct && al.length === 1) ct = al[0];
+          var ts = g.items.map(tOf).filter(Boolean).sort(function (a, b) { return a - b; });
+          return { g: g, city: ct, t0: ts[0] || 0, gi: gi };
+        });
+        raw.forEach(function (x) {
+          if (x.city) return;
+          var best = null, bd = Infinity;
+          raw.forEach(function (y) { if (y === x || !y.city || !x.t0 || !y.t0) return; var dd = Math.abs(x.t0 - y.t0); if (dd < bd) { bd = dd; best = y; } });
+          x.city = best ? best.city : al[0];
+        });
+        raw.sort(function (a, b) { return (al.indexOf(a.city) - al.indexOf(b.city)) || (a.gi - b.gi); });
+        var recCity = {}; raw.forEach(function (x) { x.g.items.forEach(function (r) { recCity[r.id] = x.city; }); });
+        var c0 = raw.length ? raw[0].city : al[0];
+        var free = dayPhotos.filter(function (r) { return !used[r.id] && (recCity[r.id] || c0) === c0; });
+        if (!free.length) free = dayPhotos.filter(function (r) { return !used[r.id]; });
         var heroOk = function (r) { return size.land ? (dims[r.id] || 1) < 1.6 : land(r); };
         var hero = free.filter(function (r) { return isPeople(r) && heroOk(r); })[0] || free.filter(function (r) { return pRank(r) && heroOk(r); })[0] || free.filter(function (r) { return size.land ? true : land(r); })[0] || free[0] || null;
         if (hero) used[hero.id] = 1;
         var mealNames = []; DAYS.forEach(function (dd) { dd.meals.forEach(function (m) { mealNames.push(m.name); }); });
         var mealPh = dayPhotos.filter(function (r) { return !used[r.id] && mealNames.indexOf(r.place) >= 0; });
         var foodPages = [];
-        if (D && mealPh.length >= 2) {   // 要省頁數：同一天的餐廳合在一起排，標題寫各餐廳名稱
-          var names2 = []; mealPh.forEach(function (r) { if (names2.indexOf(r.place) < 0) names2.push(r.place); });
-          chunkW(mealPh, foodCap, wf).forEach(function (ch) { var nm = []; ch.forEach(function (r) { if (nm.indexOf(r.place) < 0) nm.push(r.place); }); foodPages.push({ t: 'food', day: day, place: nm.join('・'), photos: ch }); });
+        var fcity = function (ch) { return recCity[ch[0].id] || c0; };
+        if (D && mealPh.length >= 2) {   // 要省頁數：同一座城的餐廳合在一起排
+          al.forEach(function (ct) {
+            var part = mealPh.filter(function (r) { return (recCity[r.id] || c0) === ct; }); if (!part.length) return;
+            chunkW(part, foodCap, wf).forEach(function (ch) { var nm = []; ch.forEach(function (r) { if (nm.indexOf(r.place) < 0) nm.push(r.place); }); foodPages.push({ t: 'food', day: day, city: ct, place: nm.join('・'), photos: ch }); });
+          });
           mealPh.forEach(function (r) { used[r.id] = 1; });
         } else if (mealPh.length >= 4) {   // 依餐廳分頁，標題寫餐廳名稱
           var byRest = [], seenR = {};
           mealPh.forEach(function (r) { var k = r.place || ''; if (!seenR[k]) { seenR[k] = []; byRest.push(k); } seenR[k].push(r); });
-          byRest.forEach(function (k) { chunkPhotos(seenR[k], foodCap).forEach(function (ch) { foodPages.push({ t: 'food', day: day, place: k, photos: ch }); }); });
+          byRest.forEach(function (k) { chunkPhotos(seenR[k], foodCap).forEach(function (ch) { foodPages.push({ t: 'food', day: day, city: fcity(ch), place: k, photos: ch }); }); });
           mealPh.forEach(function (r) { used[r.id] = 1; });
         }
         var seenCap = {};
@@ -555,11 +941,17 @@
           seenCap[t] = 1;
           capMode[r.id] = 'show';
         });
-        var groups = A.groupsFor(day, its).map(function (g) {
-          return { pl: { name: g.place.name, label: A.placeTitle(g.place), kind: g.place.kind, n: g.place.n }, info: g.place.name ? infoOf(day, g.place.name) : '',
+        var groups = raw.map(function (x) {
+          var g = x.g;
+          return { city: x.city, pl: { name: g.place.name, label: A.placeTitle(g.place), kind: g.place.kind, n: g.place.n }, info: g.place.name ? infoOf(day, g.place.name) : '',
             photos: g.items.filter(function (r) { return A.isPhoto(r) && !used[r.id]; }),
             notes: g.items.filter(A.isNote) };
         }).filter(function (g) { return g.photos.length || g.notes.length; });
+        var segs = [];
+        groups.forEach(function (g) { var sg = segs[segs.length - 1]; if (!sg || sg.city !== g.city) segs.push(sg = { city: g.city, gs: [] }); sg.gs.push(g); });
+        foodPages.forEach(function (fp) { if (!segs.some(function (sg) { return sg.city === fp.city; })) segs.push({ city: fp.city, gs: [] }); });
+        if (!segs.some(function (sg) { return sg.city === c0; }) && (hero || !segs.length)) segs.push({ city: c0, gs: [] });
+        segs.sort(function (a, b) { return al.indexOf(a.city) - al.indexOf(b.city); });
         var textSeq = function (g, spec, inlineN) {
           var s = [{ t: 'head', pl: g.pl, h: 11 }];
           if (g.info) s.push(Object.assign(noteItem({ id: 'info-' + day.id + g.pl.name, text: g.info, infoBox: true }, spec.cols > 1 && !g.photos.length ? 'all' : 1, spec), { label: '旅遊重點' }));
@@ -571,66 +963,79 @@
           });
           return s;
         };
-        if (!size.land) {
-          // 直式：兩欄拼貼（每個地點先放 2 張照片），其餘照片接在後面排成滿版照片牆
-          var spec = { x0: 6, w: 88, cols: 2, gut: 4 }, seq = [], extra = {};
-          groups.forEach(function (g) { seq = seq.concat(textSeq(g, spec, inlineN)); if (g.rest.length) extra[g.pl.name + '|' + g.pl.label] = g.rest; });
-          var routeN = clamp(wrap(stopsLine(day), 3, SANS, 600, 86), 2).length, heroH = 0, dayPages = null;
-          // 最後一頁只剩一點點時，把開場大照片縮小一些，避免浪費一頁
-          (D >= 3 ? [0.31, 0.24] : [0.4, 0.31, 0.24]).some(function (k) {
-            heroH = Math.min(H * k, hero ? 100 / (dims[hero.id] || 1.5) : H * k); dayPages = paginate(seq, heroH + 7.5 + 13.5 + (routeN - 1) * 4.2 + 4, H, spec, 10, hero && capText(hero) ? capEntryLines(hero, spec.w).length * CL + 3.2 : 0);
-            return dayPages.length === 1 || dayPages[dayPages.length - 1].items.length >= 2;
-          });
-          var carry = { ph: [], nm: [] };
-          dayPages.forEach(function (pg, k) {
-            L.push({ t: 'day', day: day, first: k === 0, hero: k === 0 ? hero : null, heroH: heroH, lay: pg });
-            // 照片牆：每個地點自成一頁；只剩一兩張的地點合在一起，不浪費整頁
-            var walls = [], pool = carry.ph, poolN = carry.nm; carry = { ph: [], nm: [] };
-            pg.heads.forEach(function (key) {
-              var ex = extra[key]; if (!ex) return; delete extra[key];
-              if (ex.length < 3) { pool = pool.concat(ex); poolN.push(key.split('|')[1]); return; }
-              chunkW(ex, wallCap, wf).forEach(function (ch) { walls.push({ t: 'wall', day: day, place: key.split('|')[1], photos: ch }); });
+        segs.forEach(function (seg, si) {
+          var city = seg.city, arrival = city === 'home' && day.id >= 9;
+          // 換城（或回到桃園）時先放一頁章首
+          if (city !== lastCity || (arrival && !homeBack)) {
+            L.push({ t: 'open', day: day, city: city, arrival: arrival, budvar: its.some(function (r) { return /百威|Budvar/i.test(r.place || ''); }), places: seg.gs.map(function (g) { return g.pl.label; }) });
+            lastCity = city; if (arrival) homeBack = true;
+          }
+          var first = si === 0;
+          if (!size.land) {
+            // 直式：兩欄拼貼（每個地點先放 2 張照片），其餘照片接在後面排成照片牆
+            var spec = { x0: 7, w: 86, cols: 2, gut: 4 }, seq = [], extra = {};
+            seg.gs.forEach(function (g) { seq = seq.concat(textSeq(g, spec, inlineN)); if (g.rest.length) extra[g.pl.name + '|' + g.pl.label] = g.rest; });
+            var heroH = 0, dayPages = [];
+            if (first && !hero && !seq.length) dayPages = [];   // 這天只有章首、沒有其他紀錄：不留一頁空白
+            else if (first) {
+              var routeN = clamp(wrap(stopsLine(day), 3, SANS, 600, 86), 2).length;
+              // 最後一頁只剩一點點時，把開場大照片縮小一些，避免浪費一頁
+              (D >= 3 ? [0.31, 0.24] : [0.4, 0.31, 0.24]).some(function (k) {
+                heroH = hero ? Math.min(H * k, 86 / (dims[hero.id] || 1.5)) : 0;
+                dayPages = paginate(seq, 8 + heroH + (hero ? 6 : 0) + 12 + (routeN - 1) * 4.2 + 6, H, spec, 14, hero && capText(hero) ? capEntryLines(hero, spec.w).length * CL + 3.2 : 0);
+                return dayPages.length === 1 || dayPages[dayPages.length - 1].items.length >= 2;
+              });
+            } else if (seq.length) dayPages = paginate(seq, 14, H, spec, 14);
+            var carry = { ph: [], nm: [] };
+            dayPages.forEach(function (pg, k) {
+              L.push({ t: 'day', day: day, city: city, first: first && k === 0, hero: first && k === 0 ? hero : null, heroH: heroH, lay: pg });
+              // 照片牆：每個地點自成一頁；只剩一兩張的地點合在一起，不浪費整頁
+              var walls = [], pool = carry.ph, poolN = carry.nm; carry = { ph: [], nm: [] };
+              pg.heads.forEach(function (key) {
+                var ex = extra[key]; if (!ex) return; delete extra[key];
+                if (ex.length < 3) { pool = pool.concat(ex); poolN.push(key.split('|')[1]); return; }
+                chunkW(ex, wallCap, wf).forEach(function (ch) { walls.push({ t: 'wall', day: day, city: city, place: key.split('|')[1], photos: ch }); });
+              });
+              if (pool.length) {
+                var lastW = walls[walls.length - 1];
+                if (pool.length < 3 && lastW && lastW.photos.reduce(function (a, r) { return a + wf(r); }, 0) + pool.reduce(function (a, r) { return a + wf(r); }, 0) <= wallCap + 1) { lastW.photos = lastW.photos.concat(pool); lastW.place = [lastW.place].concat(poolN).join('・'); }
+                else if (pool.length < 3 && k < dayPages.length - 1) carry = { ph: pool, nm: poolN };   // 先留到下一頁一起排
+                else if (pool.length < 3 && (lastW = L.filter(function (x) { return x.t === 'wall' && x.day === day && x.city === city; }).pop()) && lastW.photos.reduce(function (a, r) { return a + wf(r); }, 0) + pool.length <= wallCap + 2) { lastW.photos = lastW.photos.concat(pool); if (lastW.place.indexOf(poolN[0]) < 0) lastW.place = [lastW.place].concat(poolN).join('・'); }
+                else chunkW(pool, wallCap, wf).forEach(function (ch) { walls.push({ t: 'wall', day: day, city: city, place: poolN.join('・'), photos: ch }); });
+              }
+              walls.forEach(function (wl) { L.push(wl); });
             });
-            if (pool.length) {
-              var lastW = walls[walls.length - 1];
-              if (pool.length < 3 && lastW && lastW.photos.reduce(function (a, r) { return a + wf(r); }, 0) + pool.reduce(function (a, r) { return a + wf(r); }, 0) <= wallCap + 1) { lastW.photos = lastW.photos.concat(pool); lastW.place = [lastW.place].concat(poolN).join('・'); }
-              else if (pool.length < 3 && k < dayPages.length - 1) carry = { ph: pool, nm: poolN };   // 先留到下一頁一起排
-              else if (pool.length < 3 && (lastW = L.filter(function (x) { return x.t === 'wall' && x.day === day; }).pop()) && lastW.photos.reduce(function (a, r) { return a + wf(r); }, 0) + pool.length <= wallCap + 2) { lastW.photos = lastW.photos.concat(pool); if (lastW.place.indexOf(poolN[0]) < 0) lastW.place = [lastW.place].concat(poolN).join('・'); }
-              else chunkW(pool, wallCap, wf).forEach(function (ch) { walls.push({ t: 'wall', day: day, place: poolN.join('・'), photos: ch }); });
-            }
-            walls.forEach(function (wl) { L.push(wl); });
-          });
-        } else {
-          // 橫式：開場頁＝左側滿版大照片＋右側標題與行程；之後每頁＝左側文字欄＋右側照片牆
-          L.push({ t: 'lopen', day: day, hero: hero });
-          var side = { x0: 5, w: 40, cols: 1, gut: 0 }, wide = { x0: 6, w: PW - 12, cols: 3, gut: 4 };
-          var chunk = null, chunks = [];
-          var est = function (g) { return 12 + (g.info ? 20 : 0) + g.notes.reduce(function (a, r) { return a + noteGeom(r, 40, wrap(r.text, NS, SANS, 400, 34)) + GAP; }, 0); };
-          groups.forEach(function (g) {
-            var h = est(g);
-            if (!chunk || (g.photos.length && chunk.ph.length) || chunk.h + h > H - 14) { chunk = { gs: [], ph: [], h: 0 }; chunks.push(chunk); }   // 每個有照片的地點自成一頁
-            chunk.gs.push(g); chunk.h += h; chunk.ph = chunk.ph.concat(g.photos);
-          });
-          chunks.forEach(function (ch) {
-            var seq2 = []; ch.gs.forEach(function (g) { seq2 = seq2.concat(textSeq(g, side, 0)); });
-            if (!ch.ph.length) { paginate(ch.gs.reduce(function (a, g) { return a.concat(textSeq(g, wide, 2)); }, []), 10, H, wide, 10).forEach(function (pg) { L.push({ t: 'ltext', day: day, lay: pg }); }); return; }
-            var pgs = paginate(seq2, 10, H, side, 18), byKey = {};
-            ch.gs.forEach(function (g) { byKey[g.pl.name + '|' + g.pl.label] = g; });
-            var pending = [], phPlace = (ch.gs.filter(function (g) { return g.photos.length; })[0] || ch.gs[0]).pl.label;
-            pgs.forEach(function (pg, k) {
-              var own = [];
-              pg.heads.forEach(function (key) { var g = byKey[key]; if (g) own = own.concat(g.photos); });
-              // 這頁沒有自己的照片時，先用上一頁放不下的照片，右側不留白
-              if (!own.length) { own = pending; pending = []; }
-              else if (pending.length) { chunkW(pending, lwallCap, wf).forEach(function (pp) { L.push({ t: 'wall', day: day, place: phPlace, photos: pp }); }); pending = []; }
-              var take = chunkW(own, lsideCap, wf)[0] || [];
-              L.push({ t: 'lside', day: day, lay: pg, photos: take, cont: !pg.heads.length ? phPlace : '' });
-              pending = own.slice(take.length);
+          } else {
+            // 橫式：開場頁＝照片＋標題與行程；之後每頁＝左側文字欄＋右側照片牆
+            if (first) L.push({ t: 'lopen', day: day, city: city, hero: hero });
+            var side = { x0: 7, w: 38, cols: 1, gut: 0 }, wide = { x0: 7, w: PW - 14, cols: 3, gut: 4 };
+            var chunk = null, chunks = [];
+            var est = function (g) { return 12 + (g.info ? 20 : 0) + g.notes.reduce(function (a, r) { return a + noteGeom(r, 38, wrap(r.text, NS, SANS, 400, 32)) + GAP; }, 0); };
+            seg.gs.forEach(function (g) {
+              var h = est(g);
+              if (!chunk || (g.photos.length && chunk.ph.length) || chunk.h + h > H - 14) { chunk = { gs: [], ph: [], h: 0 }; chunks.push(chunk); }   // 每個有照片的地點自成一頁
+              chunk.gs.push(g); chunk.h += h; chunk.ph = chunk.ph.concat(g.photos);
             });
-            if (pending.length) chunkW(pending, lwallCap, wf).forEach(function (pp) { L.push({ t: 'wall', day: day, place: phPlace, photos: pp }); });
-          });
-        }
-        foodPages.forEach(function (fp) { L.push(fp); });
+            chunks.forEach(function (ch) {
+              var seq2 = []; ch.gs.forEach(function (g) { seq2 = seq2.concat(textSeq(g, side, 0)); });
+              if (!ch.ph.length) { paginate(ch.gs.reduce(function (a, g) { return a.concat(textSeq(g, wide, 2)); }, []), 14, H, wide, 14).forEach(function (pg) { L.push({ t: 'ltext', day: day, city: city, lay: pg }); }); return; }
+              var pgs = paginate(seq2, 14, H, side, 18), byKey = {};
+              ch.gs.forEach(function (g) { byKey[g.pl.name + '|' + g.pl.label] = g; });
+              var pending = [], phPlace = (ch.gs.filter(function (g) { return g.photos.length; })[0] || ch.gs[0]).pl.label;
+              pgs.forEach(function (pg) {
+                var own = [];
+                pg.heads.forEach(function (key) { var g = byKey[key]; if (g) own = own.concat(g.photos); });
+                if (!own.length) { own = pending; pending = []; }
+                else if (pending.length) { chunkW(pending, lwallCap, wf).forEach(function (pp) { L.push({ t: 'wall', day: day, city: city, place: phPlace, photos: pp }); }); pending = []; }
+                var take = chunkW(own, lsideCap, wf)[0] || [];
+                L.push({ t: 'lside', day: day, city: city, lay: pg, photos: take, cont: !pg.heads.length ? phPlace : '' });
+                pending = own.slice(take.length);
+              });
+              if (pending.length) chunkW(pending, lwallCap, wf).forEach(function (pp) { L.push({ t: 'wall', day: day, city: city, place: phPlace, photos: pp }); });
+            });
+          }
+          foodPages.forEach(function (fp) { if (fp.city === city) L.push(fp); });
+        });
       });
       toc.photos = [pick(), pick(), pick()].filter(Boolean);
       if (toc.photos.length < 3) toc.photos = photos.slice(0, 3);
@@ -641,7 +1046,7 @@
       while (interior++ < target) L.push({ t: 'memo', i: mi++ });
       L.push(end);
       L.forEach(function (pg, i) { pg.n = i; });
-      var dayStart = {}; L.forEach(function (pg) { if ((pg.t === 'day' && pg.first) || pg.t === 'lopen') dayStart[pg.day.id] = pg.n; });
+      var dayStart = {}; L.forEach(function (pg) { if (pg.day && dayStart[pg.day.id] == null) dayStart[pg.day.id] = pg.n; });
       var sheets = L.map(function (pg, i) { return { n: i, pages: [pg] }; });
       return { L: L, sheets: sheets, H: H, PW: PW, size: size, items: items, photos: photos, dayStart: dayStart, interior: L.length - 1 };
     }
@@ -662,104 +1067,50 @@
     c.fillStyle = g; c.fillRect(p.P(p.rx0), p.PY(y0), p.L(p.rx1 - p.rx0), p.L(y1 - y0));
   }
 
-  // 封面（直式：寬 100；橫式：寬 200，整張一頁）
-  function drawCover(p, bk, o, img, Wc) {
-    var H = bk.H, c = p.c, A = window.JournalAPI;
-    p.bg('#1D3A2A');
-    if (img) p.imgSafe(img, p.rx0, -p.b, p.rx1 - p.rx0, H + 2 * p.b, 0, 0, Wc, H);
-    else {   // 沒有上傳封面圖：深松綠底＋大字「Noël」浮水印＋雪花冬青
-      p.bg('#7E1A26');
-      c.save(); c.globalAlpha = 0.09; p.text('Noël', Wc / 2, H * 0.62, Math.min(Wc, H) * 0.36, LOGO, 400, '#FFF4D6', 'center'); c.restore();
-      var rs = rnd('snowcv'); c.save(); c.fillStyle = 'rgba(255,255,255,.55)';
-      for (var si = 0; si < 70; si++) { c.beginPath(); c.arc(p.P(rs() * Wc), p.PY(rs() * H), p.L(0.25 + rs() * 0.6), 0, Math.PI * 2); c.fill(); }
-      c.restore();
-      leaves(p, 'cv', [[Wc * 0.18, H * 0.38, 7], [Wc * 0.72, H * 0.45, 9], [Wc * 0.4, H * 0.55, 6], [Wc * 0.85, H * 0.3, 5], [Wc * 0.3, H * 0.25, 4]]);
-    }
-    grad(p, -p.b, H * 0.34, 0.5, 0); grad(p, H * 0.55, H + p.b, 0, 0.62);
-    var ms = Math.min(Wc * 0.2, H * 0.15), mx = 5;
-    var mw = masthead(p, mx, 4 + ms * 0.95, ms, C.cream, true);
-    var rx = Math.min(Wc - 5, mx + mw + 22);
-    p.shadow(true, 0.8, 0.2);
-    p.text('聖誕號', Wc - 5, 4 + ms * 0.45, ms * 0.36, SERIF, 900, C.cream, 'right');
-    p.text(String(A.tripRange().slice(0, 4)), Wc - 5, 4 + ms * 0.68, ms * 0.17, LAT, 700, C.cream, 'right', 0.8);
-    p.text('［家族旅行］', Wc - 5, 4 + ms * 0.88, ms * 0.14, SANS, 700, C.cream, 'right');
-    p.text(A.tripRange().slice(5).replace(/\s/g, ''), mx + 1, 4 + ms * 1.32, ms * 0.17, LAT, 700, C.cream, 'left', 0.4);
-    p.shadow(false);
-    // 卷頭特集圓章
-    var by = H * 0.66;
-    c.fillStyle = 'rgba(255,244,214,.94)'; c.beginPath(); c.arc(p.P(mx + 6), p.PY(by), p.L(5.2), 0, Math.PI * 2); c.fill();
-    p.text('卷頭', mx + 6, by - 0.3, 2.4, SERIF, 900, C.oliveD, 'center'); p.text('特集', mx + 6, by + 2.7, 2.4, SERIF, 900, C.oliveD, 'center');
-    // 大標題（暖色漸層＋陰影）
-    var ts = Math.min(Wc * 0.088, H * 0.1, 12), tl = clamp(wrap(o.title, ts, SERIF, 900, Wc - 10), 2), ty = by + 6 + ts;
-    var g = c.createLinearGradient(p.P(mx), 0, p.P(Wc * 0.9), 0); g.addColorStop(0, '#FFF8E1'); g.addColorStop(0.55, '#F3D98A'); g.addColorStop(1, '#E7B95A');
-    p.shadow(true, 1.2, 0.4);
-    tl.forEach(function (l, i) { p.font(ts, SERIF, 900); c.fillStyle = g; c.textAlign = 'left'; c.fillText(l, p.P(mx), p.PY(ty + i * ts * 1.15)); });
-    var sy = ty + (tl.length - 1) * ts * 1.15 + ts * 0.62;
-    if (o.sub) p.text(o.sub + ' ✦', mx + 0.5, sy, Math.min(4, Wc * 0.036), SANS, 700, C.cream);
-    // 右下：每日特輯列表
-    var days = DAYS.filter(function (d) { return bk.dayStart[d.id] != null; }), ly = Wc > H ? 4 + ms * 1.32 + 5 : H - 5 - days.length * 3.9;
-    days.forEach(function (d, i) { p.text(d.label + '｜' + d.short, Wc - 5, ly + i * 3.9, 2.7, SANS, 700, C.cream, 'right'); });
-    p.text(o.authors.join('・') + '　共同記錄', mx + 0.5, H - 5, 2.5, SANS, 400, 'rgba(255,243,196,.9)');
-    p.shadow(false);
-  }
-
-
-  // 扉頁：滿版照片＋直書引言＋紅色方框
-  function drawInside(p, bk, o, img) {
-    var H = bk.H, PW = bk.PW, c = p.c, k = H / 141;
-    p.bg('#1D3A2A');
-    if (img) p.imgSafe(img, p.rx0, -p.b, p.rx1 - p.rx0, H + 2 * p.b, 0, 0, PW, H); else stripes(p, 'inside', 0.8);
-    grad(p, -p.b, H + p.b, 0.12, 0.32);
-    p.shadow(true, 1, 0.2);
-    var fs = 4.3 * Math.max(0.8, k);
-    // 第一頁標語：逗號後換到下一欄，由右至左直書
-    var parts = String(o.slogan || DEF_SLOGAN).replace(/([，、])/g, '$1\u0001').split('\u0001').filter(Boolean), xr = PW - 16;
-    parts.forEach(function (t) { var cols = p.vtext(t, xr, H * 0.16, fs, fs * 1.3, H * 0.7, SERIF, 700, '#FFFFFF'); xr -= cols * fs * 1.3; });
-    p.shadow(false);
-    var bx = 7, bw = 22, bh = 44, byy = H - bh - 9;
-    p.rect(bx, byy, bw, bh, 'rgba(168,32,47,.93)');
-    c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = p.L(0.25); c.strokeRect(p.P(bx + 1.2), p.PY(byy + 1.2), p.L(bw - 2.4), p.L(bh - 2.4));
-    p.vtext('奧捷，', bx + bw - 6, byy + 4, 4, 5.4, 28, SERIF, 900, '#FFFFFF'); p.vtext('聖誕快樂。', bx + bw - 6 - 5.6, byy + 4, 4, 5.4, 28, SERIF, 900, '#FFFFFF');
-    p.text('Frohe Weihnachten', bx + bw / 2, byy + bh - 6, 1.6, LAT, 400, '#FFFFFF', 'center');
-    p.text('Veselé Vánoce', bx + bw / 2, byy + bh - 4, 1.6, LAT, 400, '#FFFFFF', 'center');
-  }
-
   // 目錄（直式：右側照片欄；橫式：右半邊照片牆）
   function drawToc(p, bk, o, imgs, pg) {
     var H = bk.H, PW = bk.PW, A = window.JournalAPI, c = p.c, landL = bk.size.land;
     p.bg(C.paper);
-    leaves(p, 'toc', [[8, 6, 3.5], [landL ? 60 : 92, 4, 5], [landL ? 40 : 60, 3, 3]]);
-    masthead(p, 6, 19, 13, C.olive);
-    p.text('CONTENTS', 6.5, 25, 3, LAT, 700, C.ink, 'left', 1.2);
-    var credits = ['發　行：' + o.authors.join('、'), '製　作：相約奧捷 App', '出　刊：' + A.tripRange().slice(0, 4) + '.' + A.dayDate(DAYS[DAYS.length - 1]).split('/')[0]];
-    if (landL) p.text(clamp(wrap(credits.join('　'), 2, SANS, 400, 60), 1)[0], 6.5, 29.5, 2, SANS, 400, C.soft);
-    else credits.forEach(function (t, i) { p.text(clamp(wrap(t, 2.1, SANS, 400, 30), 1)[0], 94, 12 + i * 3.4, 2.1, SANS, 400, C.ink, 'right'); });
+    var pine = C.olive, gold = '#9A7330';
+    p.text('CONTENTS', 7, 13, 2.6, F.josef, 700, pine, 'left', 1);
+    star4(p, 7 + textW('CONTENTS', 2.6, F.josef, 700) + 9.5, 12.1, 1.1, gold);
+    var credits = ['發行　' + o.authors.join('、'), '製作　相約奧捷 App', '出刊　' + A.tripRange().slice(0, 4) + '.' + A.dayDate(DAYS[DAYS.length - 1]).split('/')[0]];
+    if (landL) p.text(clamp(wrap(credits.join('　'), 2.1, F.sans, 400, 60), 1)[0], 7, 30.5, 2.1, F.sans, 400, C.soft);
+    else credits.forEach(function (t, i) { p.text(clamp(wrap(t, 2.1, F.sans, 400, 30), 1)[0], 93, 13 + i * 3.4, 2.1, F.sans, 400, C.soft, 'right'); });
     var map = {}; pg.photos.forEach(function (r, i) { map[r.id] = imgs[i]; });
-    if (landL) { if (pg.photos.length) mosaic(p, pg.photos, map, 70, 4, PW - 74, H - 8, true); else p.rect(70, 4, PW - 74, H - 8, C.sand); }
+    if (landL) { if (pg.photos.length) mosaic(p, pg.photos, map, 72, 8, PW - 79, H - 18, true); }
     else {
-      var colX = 67, cw = 27, top = 34, bottom = H - 10, n = imgs.length || 1, gh = (bottom - top - (n - 1) * 1.5) / n;
-      imgs.forEach(function (im, i) { p.img(im, colX, top + i * (gh + 1.5), cw, gh); });
-      if (!imgs.length) p.rect(colX, top, cw, bottom - top, C.sand);
+      var colX = 67, cw = 26, top = 34, bottom = H - 12, n = imgs.length || 1, gh = (bottom - top - (n - 1) * 2.4) / n;
+      imgs.forEach(function (im, i) { p.img(im, colX, top + i * (gh + 2.4), cw, gh); });
     }
-    var y = landL ? 36 : 33, tsz = landL ? 5.2 : 6.8;
-    p.text('［卷頭特集］', 6, y, 2.3, SANS, 400, C.ink); y += tsz + 1.7;
-    var tl = clamp(wrap(o.title, tsz, SERIF, 900, 60), 2);
-    tl.forEach(function (l, i) { p.text(l, 6, y + i * tsz * 1.15, tsz, SERIF, 900, C.olive); }); y += (tl.length - 1) * tsz * 1.15 + 5.2;
-    if (o.sub) { p.text(clamp(wrap(o.sub + ' ♥', 3.2, SANS, 700, 58), 1)[0], 6.3, y, 3.2, SANS, 700, C.olive); y += 5; }
+    var y = landL ? 18 : 22, tsz = landL ? 5.6 : 6.8;
+    var tl = clamp(wrap(o.title, tsz, F.serif, 900, landL ? 60 : 56), 2);
+    tl.forEach(function (l, i) { p.text(l, 7, y + i * tsz * 1.2, tsz, F.serif, 900, pine, 'left', 0.3); }); y += (tl.length - 1) * tsz * 1.2 + 5.6;
+    if (o.sub) { p.text(clamp(wrap(o.sub, 3, F.sans, 500, 56), 1)[0], 7.2, y, 3, F.sans, 500, C.soft); y += 4.6; }
+    if (landL) y += 3;
     var days = DAYS.filter(function (d) { return bk.dayStart[d.id] != null; });
-    var avail = H - (landL ? 16 : 22) - y, step = Math.min(13, Math.max(7.5, avail / Math.max(1, days.length + 1.4)));
+    var avail = H - (landL ? 16 : 22) - y, step = Math.min(landL ? 9 : 13, Math.max(landL ? 4.8 : 7.5, avail / Math.max(1, days.length + (landL ? 2.2 : 1.4))));
     y += 4;
     days.forEach(function (d) {
-      var n = bk.dayStart[d.id], num = (n < 10 ? '0' : '') + n;
-      p.text(num, 6, y + 0.5, 2.6, LAT, 700, C.soft);
-      p.text(clamp(wrap(d.short, 4.2, SANS, 600, 50), 1)[0], 13, y + 1, 4.2, SANS, 600, C.ink);
-      p.text(clamp(wrap(A.dayDate(d) + '　' + stopsLine(d), 2.2, SANS, 400, 50), 1)[0], 13.2, y + 4.4, 2.2, SANS, 400, C.ink);
+      var n = bk.dayStart[d.id], num = (n < 10 ? '0' : '') + n, cities = [];
+      bk.L.forEach(function (q) { if (q.day === d && q.city && cities.indexOf(q.city) < 0) cities.push(q.city); });
+      p.text(num, 7, y + 0.6, 2.6, F.josef, 700, C.soft);
+      var sx = 14; cities.forEach(function (ct) { p.rect(sx, y - 2.6, 1.5, 3.4, TH[ct].col[0]); sx += 2.2; });
+      sx += 1;
+      var sub = A.dayDate(d) + '　' + cities.map(function (ct) { return TH[ct].la; }).join(' · ');
+      if (landL) {
+        p.text(clamp(wrap(d.short, 3.4, F.serif, 900, 34 - sx), 1)[0], sx, y + 0.6, 3.4, F.serif, 900, C.ink);
+        p.text(clamp(wrap(sub, 2, F.sans, 400, 30), 1)[0], 66, y + 0.4, 2, F.sans, 400, C.soft, 'right');
+      } else {
+        p.text(clamp(wrap(d.short, 4, F.serif, 900, 56 - sx), 1)[0], sx, y + 0.9, 4, F.serif, 900, C.ink);
+        p.text(clamp(wrap(sub, 2.2, F.sans, 400, 50), 1)[0], sx + 0.2, y + 4.5, 2.2, F.sans, 400, C.soft);
+      }
       y += step;
     });
-    p.text('［Members］', 6, y + 1, 2.3, SANS, 400, C.ink); y += 6;
+    p.text('MEMBERS', 7, y + 1, 2.2, F.josef, 700, pine, 'left', 0.8); y += 6;
     o.authors.forEach(function (nme, i) {
       var its = bk.items.filter(function (r) { return A.who(r) === nme; }), ph = its.filter(A.isPhoto).length;
-      var per = landL ? 3 : 2, xx = 6 + (i % per) * (landL ? 21 : 30), yy = y + Math.floor(i / per) * 5.5;
+      var per = landL ? 3 : 2, xx = 7 + (i % per) * (landL ? 21 : 29), yy = y + Math.floor(i / per) * 5.5;
       c.fillStyle = colorOf[nme] || C.red; c.beginPath(); c.arc(p.P(xx + 1.2), p.PY(yy - 1), p.L(1.2), 0, Math.PI * 2); c.fill();
       p.text(nme + (landL ? ' ' : '　') + ph + '照・' + (its.length - ph) + '記', xx + 3.5, yy, 2.2, SANS, 400, C.ink);
     });
@@ -768,19 +1119,20 @@
 
   // 每頁上方的小標
   function topBar(p, d, extra) {
-    var PW = p.W, lab = d.label.toUpperCase();
-    p.text(lab, 6, 6.8, 2.6, LAT, 700, C.olive, 'left', 0.6);
+    var PW = p.W, lab = d.label.toUpperCase(), x = 7, la = T.la;
+    p.text(lab, x, 9, 2.5, F.josef, 700, C.olive, 'left', 0.5);
+    var lx = x + textW(lab, 2.5, F.josef, 700) + Array.from(lab).length * 0.5 + 2.5, law = textW(la, 3, F.corm, 'italic 600');
     var t = d.short + (extra ? '｜' + extra : '');
-    p.text(clamp(wrap(t, 3, SANS, 700, PW - 30), 1)[0], 6 + textW(lab, 2.6, LAT, 700) + Array.from(lab).length * 0.6 + 3, 6.9, 3, SANS, 700, C.ink);
-    p.rect(6, 8.3, PW - 12, 0.25, C.olive);
+    p.text(clamp(wrap(t, 2.9, F.sans, 700, PW - 7 - lx - law - 6), 1)[0], lx, 9.1, 2.9, F.sans, 700, C.ink);
+    p.text(la, PW - 7, 9.2, 3, F.corm, 'italic 600', C.olive, 'right');
+    p.rect(x, 10.6, PW - 14, 0.18, C.olive);
   }
   function drawItems(p, pg, imgs) {
     pg.lay.items.forEach(function (e) {
       if (e.k === 'head') placeHead(p, e.it, e.x, e.y, e.w);
       else if (e.k === 'photo') {
-        var r = e.it.r, rot = e.it.span === 'all' ? 0 : (hash(r.id) - 0.5) * 0.07, tc = hash(r.id + 't') < 0.45 ? [C.tape, C.tape2, C.tape3][Math.floor(hash(r.id + 'c') * 3)] : null;
-        polaroid(p, imgs[r.id], r, e.x, e.y, e.w, e.h, rot, tc);
-      } else if (e.k === 'note') card(p, e.it, e.x, e.y, e.w, e.h);
+        polaroid(p, imgs[e.it.r.id], e.it.r, e.x, e.y, e.w, e.h);
+      } else if (e.k === 'note') { e.it.rot = 0; card(p, e.it, e.x, e.y, e.w, e.h); }
     });
     var sp = pg.lay.spec, cw = colW(sp), y1 = p.H - 9;
     pg.lay.end.forEach(function (e, ci) { if (y1 - e > 16) leaves(p, 'g' + pg.n + ci, [[sp.x0 + ci * (cw + sp.gut) + cw * 0.3, e + 8, 4], [sp.x0 + ci * (cw + sp.gut) + cw * 0.7, e + 12, 3]]); });
@@ -789,24 +1141,24 @@
   // 直式每日頁：第一頁上方大照片與標題，下方兩欄拼貼
   function drawDay(p, bk, pg, imgs) {
     var H = bk.H, d = pg.day;
-    stripes(p, 'd' + d.id + '-' + pg.n, 0.5);
-    dots(p, pg.n, 10, 4, H * 0.45, p.W - 4, H - 8);
+    p.bg(C.paper);
     if (pg.first) {
-      var hh = pg.heroH;
-      if (imgs.hero) p.imgSafe(imgs.hero, p.rx0, -p.b, p.rx1 - p.rx0, hh + p.b, 0, 0, p.W, hh);
-      else { p.rect(p.rx0, -p.b, p.rx1 - p.rx0, hh + p.b, '#E7DCC2'); leaves(p, 'h' + d.id, [[20, hh * 0.5, 7], [50, hh * 0.35, 9], [78, hh * 0.6, 6]]); }
-      if (imgs.hero && pg.hero) tileCaption(p, pg.hero, { x: 0, y: 0, w: p.W, h: hh }, false);
-      p.rect(p.rx0, hh + 0.8, p.rx1 - p.rx0, 0.5, C.olive); p.rect(p.rx0, hh + 1.8, p.rx1 - p.rx0, 0.2, C.olive);
-      var y = hh + 7.5;
-      p.text(d.label.toUpperCase() + '　' + dayDateLabel(d), 6, y, 2.6, SANS, 700, C.olive, 'left', 0.2);
-      p.text(clamp(wrap(d.short, 6.4, SERIF, 900, 86), 1)[0], 6, y + 8, 6.4, SERIF, 900, C.olive);
-      p.lines(clamp(wrap(stopsLine(d), 3, SANS, 600, 86), 2), 6.2, y + 13.5, 3, 4.2, SANS, 600, C.ink);
+      var hh = pg.heroH, y0 = 8;
+      if (pg.hero && hh) {
+        var ar = dims[pg.hero.id] || 1.5, iw = Math.min(86, hh * ar), ih = iw / ar;
+        p.img(imgs.hero, 7 + (86 - iw) / 2, 8 + (hh - ih), iw, ih);
+        y0 = 8 + hh + 6;
+      }
+      p.text(d.label.toUpperCase() + '　' + dayDateLabel(d), 7, y0 + 3, 2.5, F.josef, 700, C.olive, 'left', 0.4);
+      p.text(T.la, 93, y0 + 3.2, 3.4, F.corm, 'italic 600', C.olive, 'right');
+      p.text(clamp(wrap(d.short, 6.4, F.serif, 900, 86), 1)[0], 7, y0 + 11, 6.4, F.serif, 900, C.olive);
+      p.lines(clamp(wrap(stopsLine(d), 3, SANS, 600, 86), 2), 7, y0 + 16, 3, 4.2, SANS, 500, C.soft);
     } else {   // 續頁：頁首寫上這頁接續的地點
       var f0 = pg.lay.items[0], pl0 = f0 && f0.k !== 'head' && f0.it && f0.it.r ? f0.it.r.place : '';
       topBar(p, d, pl0 ? pl0 + '（續）' : '');
     }
     var list = numberCaps([pg.first ? pg.hero : null].concat(pg.lay.items.filter(function (e) { return e.k === 'photo'; }).map(function (e) { return e.it.r; })));
-    if (pg.first && pg.hero && capNo[pg.hero.id]) badge(p, capNo[pg.hero.id], 3.5, pg.heroH - 3.5);
+    if (pg.first && pg.hero && capNo[pg.hero.id]) badge(p, capNo[pg.hero.id], 7 + (86 - Math.min(86, pg.heroH * (dims[pg.hero.id] || 1.5))) / 2 + 1.6, 8 + pg.heroH + 2.8);
     drawItems(p, pg, imgs);
     drawCapBlock(p, list, pg.lay.spec.x0, pg.lay.spec.w, H - 8);
     folio(p, pg.n);
@@ -817,9 +1169,9 @@
     var H = bk.H, PW = bk.PW;
     p.bg(C.paper);
     topBar(p, pg.day, pg.place);
-    var list = numberCaps(pg.photos), ch = capBlockH(list, PW - 8);
-    mosaic(p, pg.photos, imgs, 4, 10.5, PW - 8, H - 17 - ch, !pg.place);
-    drawCapBlock(p, list, 4, PW - 8, H - 7);
+    var list = numberCaps(pg.photos), ch = capBlockH(list, PW - 14);
+    mosaic(p, pg.photos, imgs, 7, 14, PW - 14, H - 26 - ch, !pg.place);
+    drawCapBlock(p, list, 7, PW - 14, H - 10);
     folio(p, pg.n);
   }
 
@@ -845,24 +1197,25 @@
       }
       return y + per * lh + 1;
     };
-    var meals = function (x, y, lh) { d.meals.forEach(function (m, i) { maple(p, x + 2.3, y + i * lh - 1.2, 1.5, 0.2); p.text(m.type + '｜' + m.name, x + 6, y + i * lh, 2.4, SANS, 400, C.soft); }); };
+    var meals = function (x, y, lh) { d.meals.forEach(function (m, i) { mark(p, x + 2.3, y + i * lh - 1.2, 2); p.text(m.type + '｜' + m.name, x + 6, y + i * lh, 2.4, SANS, 400, C.soft); }); };
     if (ar0 >= 1.3) {
       var hh = Math.min(H * 0.6, PW / ar0);
       var hl = numberCaps([pg.hero]);
-      if (imgs.hero) { p.imgSafe(imgs.hero, p.rx0, -p.b, p.rx1 - p.rx0, hh + p.b, 0, 0, PW, hh); tileCaption(p, pg.hero, { x: 0, y: 0, w: PW, h: hh }, false); }
+      if (imgs.hero) { var hr = p.imgSafe(imgs.hero, p.rx0, -p.b, p.rx1 - p.rx0, hh + p.b, 0, 0, PW, hh); if (hr) tileCaption(p, pg.hero, hr, false); }
       drawCapBlock(p, hl, 6, 46, H - 8);
       p.rect(p.rx0, hh, p.rx1 - p.rx0, 0.6, C.olive);
       var y = hh + 9;
       p.text(d.label.toUpperCase(), 6, y, 4.2, LAT, 700, C.olive, 'left', 0.6);
       p.text(dayDateLabel(d), 6, y + 5.5, 2.8, SANS, 700, C.ink);
-      p.lines(clamp(wrap(d.short, 5.6, SERIF, 900, 44), 2), 6, y + 13.5, 5.6, 6.6, SERIF, 900, C.ink);
+      if (hl.length) p.text(d.short, 6, y + 13.5, fitSize(d.short, SERIF, 900, 5.6, 44), SERIF, 900, C.ink);
+      else p.lines(clamp(wrap(d.short, 5.6, SERIF, 900, 44), 2), 6, y + 13.5, 5.6, 6.6, SERIF, 900, C.ink);
       var tx = 56; p.text('今日行程', tx, y - 1, 2.8, SANS, 700, C.olive);
       var yEnd = timeline(tx, y + 4.5, PW - tx - 6, H - 14, rows.length > 4 ? 2 : 1);
       meals(tx, Math.min(yEnd + 2, H - 12), 4);
     } else {
       var sx = PW * 0.58;
       var hl2 = numberCaps([pg.hero]);
-      if (imgs.hero) { p.imgSafe(imgs.hero, -p.b, -p.b, sx + p.b, H + 2 * p.b, 0, 0, sx, H); tileCaption(p, pg.hero, { x: 0, y: 0, w: sx, h: H }, false); }
+      if (imgs.hero) { var hr2 = p.imgSafe(imgs.hero, -p.b, -p.b, sx + p.b, H + 2 * p.b, 0, 0, sx, H); if (hr2) tileCaption(p, pg.hero, hr2, false); }
       else { p.rect(-p.b, -p.b, sx + p.b, H + 2 * p.b, '#E7DCC2'); leaves(p, 'lh' + d.id, [[20, 30, 8], [50, 55, 10], [30, 80, 7]]); }
       drawCapBlock(p, hl2, sx + 6, PW - sx - 12, H - 8);
       p.rect(sx, -p.b, 0.6, H + 2 * p.b, C.olive);
@@ -884,16 +1237,16 @@
   function drawLSide(p, bk, pg, imgs) {
     var H = bk.H, PW = bk.PW;
     stripes(p, 'ls' + pg.n, 0.45);
-    p.text(pg.day.label.toUpperCase(), 5, 6.8, 2.6, LAT, 700, C.olive, 'left', 0.6);
-    p.text(clamp(wrap(pg.day.short, 2.8, SANS, 700, 28), 1)[0], 5 + textW(pg.day.label.toUpperCase(), 2.6, LAT, 700) + 2, 6.9, 2.8, SANS, 700, C.ink);
-    p.rect(5, 8.3, 40, 0.25, C.olive);
-    if (pg.cont) p.text(clamp(wrap(pg.cont + '（續）', 3.6, SANS, 700, 40), 1)[0], 5, 14.5, 3.6, SANS, 700, C.ink);
+    p.text(pg.day.label.toUpperCase(), 7, 9, 2.5, F.josef, 700, C.olive, 'left', 0.5);
+    p.text(clamp(wrap(pg.day.short, 2.8, F.sans, 700, 24), 1)[0], 7 + textW(pg.day.label.toUpperCase(), 2.5, F.josef, 700) + 4, 9.1, 2.8, F.sans, 700, C.ink);
+    p.rect(7, 10.6, 38, 0.18, C.olive);
+    if (pg.cont) p.text(clamp(wrap(pg.cont + '（續）', 3.6, F.serif, 900, 38), 1)[0], 7, 17, 3.6, F.serif, 900, C.ink);
     drawItems(p, pg, imgs);
     if (pg.photos.length) {
-      p.rect(47.5, -p.b, PW - 47.5 + p.b, H + 2 * p.b, '#FFFFFF');
-      var list = numberCaps(pg.photos), ch = capBlockH(list, PW - 52.5);
-      mosaic(p, pg.photos, imgs, 49, 3.5, PW - 52.5, H - 7 - ch, true);
-      drawCapBlock(p, list, 49, PW - 52.5, H - 2.5);
+      
+      var list = numberCaps(pg.photos), ch = capBlockH(list, PW - 57);
+      mosaic(p, pg.photos, imgs, 50, 8, PW - 57, H - 18 - ch, true);
+      drawCapBlock(p, list, 50, PW - 57, H - 10);
     }
     else leaves(p, 'lsx' + pg.n, [[80, 40, 8], [105, 70, 6]]);
     p.rightPage = false; folio(p, pg.n);
@@ -908,29 +1261,22 @@
   // 美食頁：格紋底＋相框格子（直式 2 欄、橫式 3 欄）
   function drawFood(p, bk, pg, imgs) {
     var H = bk.H, PW = bk.PW, c = p.c, cols = bk.size.land ? 3 : 2;
-    p.bg('#FBF2E6');
-    c.save(); c.globalAlpha = 0.35; c.lineWidth = p.L(3.2);
-    [['#F2B8B8', 1], ['#F4DFA8', -1]].forEach(function (s) { c.strokeStyle = s[0]; for (var k = -H; k < PW + H; k += 10) { c.beginPath(); c.moveTo(p.P(k), p.PY(-p.b)); c.lineTo(p.P(k + s[1] * H), p.PY(H + p.b)); c.stroke(); } });
-    c.restore();
-    p.rect(6, 10, PW - 12, 0.3, C.ink);
-    p.text('旅途美食', PW - 6, 20, 6, SERIF, 900, C.ink, 'right');
-    p.text(pg.day.label + '｜' + (pg.place || pg.day.short), PW - 6, 25, 2.6, SANS, 700, C.ink, 'right');
-    c.strokeStyle = '#9C8F82'; c.lineWidth = p.L(0.45); c.lineCap = 'round';
-    c.beginPath(); c.moveTo(p.P(9), p.PY(13)); c.lineTo(p.P(16), p.PY(28)); c.stroke();
-    for (var t = 0; t < 3; t++) { c.beginPath(); c.moveTo(p.P(7.6 + t * 1.3), p.PY(12.5)); c.lineTo(p.P(9.6 + t * 1.1), p.PY(17)); c.stroke(); }
-    c.beginPath(); c.ellipse(p.P(15), p.PY(15), p.L(1.6), p.L(2.6), -0.45, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.moveTo(p.P(16), p.PY(17.6)); c.lineTo(p.P(21), p.PY(28)); c.stroke();
+    p.bg(C.paper);
+    p.text('GOURMET', 7, 13, 2.5, F.josef, 700, C.olive, 'left', 0.6);
+    p.text('旅途美食', 7, 21.5, 6.4, F.serif, 900, C.olive);
+    p.text(clamp(wrap(pg.day.label + '｜' + (pg.place || pg.day.short), 2.8, F.sans, 500, PW - 50), 1)[0], PW - 7, 21.3, 2.8, F.sans, 500, C.soft, 'right');
+    p.text(T.la, PW - 7, 13.2, 3.2, F.corm, 'italic 600', C.olive, 'right');
+    p.rect(7, 24.5, PW - 14, 0.18, C.olive);
     // 依照片原始比例排成相框牆（依拍攝時間排列、不裁切），說明寫在照片下緣
-    var list = pg.photos.slice().sort(window.JournalAPI.byTime), fr = 1.4;
-    var caps = numberCaps(list), ch = capBlockH(caps, PW - 12);
-    var tiles = justify(list.map(function (r) { return dims[r.id] || 1.33; }), 6 + fr, 31 + fr, PW - 12 - 2 * fr, H - 44 - 2 * fr - ch, 3 + 2 * fr);
+    var list = pg.photos.slice().sort(window.JournalAPI.byTime);
+    var caps = numberCaps(list), ch = capBlockH(caps, PW - 14);
+    var tiles = justify(list.map(function (r) { return dims[r.id] || 1.33; }), 7, 29, PW - 14, H - 41 - ch, 2.4);
     list.forEach(function (r, i) {
       var t = tiles[i];
-      p.shadow(true, 1, 0.3); p.rect(t.x - fr, t.y - fr, t.w + 2 * fr, t.h + 2 * fr, '#FFFFFF'); p.shadow(false);
       p.img(imgs[r.id], t.x, t.y, t.w, t.h);
       tileCaption(p, r, t, true);
     });
-    drawCapBlock(p, caps, 6, PW - 12, H - 11.5);
-    p.rect(6, H - 9.5, PW - 12, 0.3, C.ink);
+    drawCapBlock(p, caps, 7, PW - 14, H - 10);
     folio(p, pg.n);
   }
 
@@ -938,49 +1284,21 @@
     var H = bk.H, PW = bk.PW, c = p.c;
     stripes(p, 'memo' + pg.i, 0.35);
     if (pg.i % 2 === 0) {
-      p.text('Memo', 8, 18, 6, HAND, 700, C.olive); p.text('旅途筆記', 26, 17.6, 4.4, SERIF, 900, C.ink);
+      p.text('Memo', 8, 18, 7, F.corm, 'italic 600', C.olive); p.text('旅途筆記', 25, 17.6, 4.4, F.serif, 900, C.ink);
       p.text('____ 年 ____ 月 ____ 日', PW - 8, 17, 2.6, SANS, 400, C.soft, 'right');
-      c.save(); c.setLineDash([p.L(0.5), p.L(1.1)]); c.strokeStyle = 'rgba(120,100,80,.5)'; c.lineWidth = p.L(0.25);
+      c.save(); c.setLineDash([p.L(0.5), p.L(1.1)]); c.strokeStyle = 'rgba(83,78,73,.4)'; c.lineWidth = p.L(0.25);
       for (var y = 30; y <= H - 14; y += 8) { c.beginPath(); c.moveTo(p.P(8), p.PY(y)); c.lineTo(p.P(PW - 8), p.PY(y)); c.stroke(); }
       c.restore(); leaves(p, 'mm' + pg.i, [[PW - 14, H - 16, 4]]);
     } else {
-      p.text('Tickets', 8, 18, 6, HAND, 700, C.olive); p.text('貼票根的地方', 30, 17.6, 4.4, SERIF, 900, C.ink);
+      p.text('Tickets', 8, 18, 7, F.corm, 'italic 600', C.olive); p.text('貼票根的地方', 28, 17.6, 4.4, F.serif, 900, C.ink);
       p.text('門票、車票、明信片、收據…', 8.5, 24, 2.6, SANS, 400, C.soft);
-      c.save(); c.setLineDash([p.L(1), p.L(1)]); c.strokeStyle = 'rgba(120,100,80,.6)'; c.lineWidth = p.L(0.3);
+      c.save(); c.setLineDash([p.L(1), p.L(1)]); c.strokeStyle = 'rgba(83,78,73,.45)'; c.lineWidth = p.L(0.3);
       var hw = (PW - 20) / 2, bh = (H - 44) / 3;
       [[8, 30, hw, bh], [12 + hw, 30, hw, bh * 1.4], [8, 34 + bh, hw, bh * 1.4], [12 + hw, 34 + bh * 1.4, hw, bh], [8, 38 + bh * 2.4, PW - 16, H - 12 - (38 + bh * 2.4)]].forEach(function (q) { c.strokeRect(p.P(q[0]), p.PY(q[1]), p.L(q[2]), p.L(q[3])); });
       c.restore();
       tape(p, 14, 30, 10, -0.4, C.tape); tape(p, PW - 14, 30, 10, 0.4, C.tape2);
     }
     folio(p, pg.n);
-  }
-
-  // 封底
-  function drawEnd(p, bk, o, imgs) {
-    var H = bk.H, PW = bk.PW, c = p.c, A = window.JournalAPI;
-    if (imgs[0]) {   // 自己上傳的封底圖：滿版，下方加上書名與日期
-      p.imgSafe(imgs[0], p.rx0, -p.b, p.rx1 - p.rx0, H + 2 * p.b, 0, 0, PW, H);
-      grad(p, H * 0.65, H + p.b, 0, 0.6);
-      p.shadow(true, 0.8, 0.2);
-      masthead(p, 8, H - 16, 9, C.cream);
-      p.text(A.tripRange() + '　' + o.title, 8, H - 9, 2.4, SANS, 400, C.cream);
-      p.text('Made with 相約奧捷', PW - 8, H - 9, 2.2, LAT, 700, C.cream, 'right');
-      p.shadow(false);
-      return;
-    }
-    p.bg('#E3ECE4');
-    c.save(); c.globalAlpha = 0.16; p.font(5, LAT, 700); c.fillStyle = '#2F6B45'; c.textAlign = 'left';
-    for (var y = 6, k = 0; y < H + 6; y += 7, k++) c.fillText("Merry Christmas!  Frohe Weihnachten!  Veselé Vánoce!  Merry Christmas!", p.P(-10 - (k % 2) * 14), p.PY(y));
-    c.restore();
-    p.rect(p.rx0, H * 0.42, p.rx1 - p.rx0, H * 0.1, 'rgba(255,255,255,.55)');
-    p.text('CHRISTMAS IN', PW / 2, H * 0.42 + H * 0.045, 6.5, LAT, 700, 'rgba(255,255,255,.95)', 'center', 0.5);
-    p.text('AUSTRIA · CZECH', PW / 2, H * 0.42 + H * 0.088, 6.5, LAT, 700, 'rgba(255,255,255,.95)', 'center', 0.5);
-    p.text('旅程結束，', 8, 20, 4.4, SERIF, 900, C.ink); p.text('回憶才正要開始。', 8, 26, 4.4, SERIF, 900, C.ink);
-    p.lines(clamp(wrap(o.authors.join('、') + ' 共同記錄的奧捷聖誕之旅。下一個冬天，也一起出發吧！', 2.5, SANS, 400, 50), 3), 8, 33, 2.5, 3.8, SANS, 400, C.ink);
-    leaves(p, 'endl', [[PW - 22, 14, 6], [PW - 12, 26, 4], [PW - 30, 30, 3.5]]);
-    masthead(p, 8, H - 22, 10, C.olive);
-    p.text(A.tripRange() + '　' + o.title, 8, H - 15, 2.4, SANS, 400, C.ink);
-    p.text('Made with 相約奧捷', PW - 8, H - 8, 2.2, LAT, 700, C.soft, 'right');
   }
 
   /* ---------- 輸出一頁 ---------- */
@@ -997,13 +1315,15 @@
     var size = bk.size, pg = sheet.pages[0];
     var p = Pen({ mmW: size.w, mmH: size.h, dw: bk.PW, dh: bk.H }, pm);
     p.W = bk.PW; p.region(0, -p.b, bk.PW + p.b); p.rightPage = pg.n % 2 === 1; capNo = {};
-    var recs = pageRecs(pg);
-    return Promise.all(recs.map(function (r) { return loadImg(r, hi); })).then(function (imgs) {
+    var recs = pageRecs(pg), artKeys = pg.t === 'cover' && !pg.photo ? ORDER : pg.t === 'open' ? [pg.city] : [];
+    useTheme(pg.city || 'praha');
+    return Promise.all(artKeys.map(loadArt)).then(function () { return Promise.all(recs.map(function (r) { return loadImg(r, hi); })); }).then(function (imgs) {
       var map = {}; recs.forEach(function (r, i) { map[r.id] = imgs[i]; });
       if (pg.hero) map.hero = map[pg.hero.id];
       if (pg.t === 'cover') drawCover(p, bk, o, imgs[0], bk.PW);
       else if (pg.t === 'inside') drawInside(p, bk, o, imgs[0]);
       else if (pg.t === 'toc') drawToc(p, bk, o, imgs, pg);
+      else if (pg.t === 'open') drawOpen(p, bk, pg);
       else if (pg.t === 'day') drawDay(p, bk, pg, map);
       else if (pg.t === 'wall') drawWall(p, bk, pg, map);
       else if (pg.t === 'lopen') drawLOpen(p, bk, pg, map);
@@ -1019,23 +1339,26 @@
 
   /* ---------- 字型（Google Fonts；沒網路時改用系統字型） ---------- */
   var fontsReady = null;
+  var FONT_CSS = 'https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;600;700;900&family=Noto+Sans+TC:wght@400;500;700;900&family=LXGW+WenKai+TC:wght@700&family=Bodoni+Moda:ital,wght@0,400;0,600;1,600&family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Fraunces:ital,wght@0,600;0,700;0,900;1,700;1,800&family=Josefin+Sans:wght@400;500;700&family=Archivo+Black&family=Barlow+Condensed:ital,wght@0,700;0,900;1,600;1,800&display=swap';
   function ensureFonts(text) {
     if (!fontsReady) {
       fontsReady = new Promise(function (res) {
         if (!document.fonts || !document.fonts.load) return res();
-        var l = document.createElement('link'); l.rel = 'stylesheet';
-        l.href = 'https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Josefin+Sans:wght@400;700&family=Noto+Serif+TC:wght@700;900&family=Pacifico&display=swap';
+        var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS;
         l.onload = res; l.onerror = res; document.head.appendChild(l);
         setTimeout(res, 5000);
       });
     }
     return fontsReady.then(function () {
       if (!document.fonts || !document.fonts.load) return;
-      var sample = String(text || '').slice(0, 4000);
-      var loads = ['20px "Pacifico"', '700 20px "Caveat"', '700 20px "Josefin Sans"', '400 20px "Josefin Sans"'].map(function (f) { return document.fonts.load(f, 'note Memo 0123'); });
-      loads.push(document.fonts.load('900 20px "Noto Serif TC"', sample + '奧捷聖誕快樂走過的每一座市集都成回家後最想念燈光一起寫下旅行總有一天會變成聖誕號卷頭特集目錄旅途美食筆記貼票根的地方程結束回憶才正要開始'));
-      loads.push(document.fonts.load('700 20px "Noto Serif TC"', sample));
-      return Promise.race([Promise.all(loads).catch(function () {}), new Promise(function (r) { setTimeout(r, 6000); })]);
+      var sample = String(text || '').slice(0, 4000), fixed = '奧捷聖誕朝聖之旅桃園出發回到桃園聖誕快樂布拉格溫泉小鎮皮爾森午餐捷克百威庫倫洛夫國王湖貝希特斯加登鹽礦薩爾茲堡哈爾斯塔特維也納旅途美食筆記貼票根的地方目錄旅遊重點見聞照片說明續年月日';
+      var latin = 'PrahaWIENČeský KrumlovKarlovy VaryMariánské LázněPLZEŇBudějovický BudvarKÖNIGSSEESalzbergwerk BerchtesgadenSalzburgADVENT IN SALZBURGHallstattTPE→VIEDEPARTUREARRIVALGOURMETSTOPMemoTickets0123456789XIIFrohe Weihnachten · Veselé Vánoce—.';
+      var loads = [
+        '900 20px "Noto Serif TC"', '700 20px "Noto Serif TC"', '600 20px "Noto Serif TC"', '500 20px "Noto Serif TC"'
+      ].map(function (f) { return document.fonts.load(f, sample + fixed); });
+      ['400 20px "Noto Sans TC"', '500 20px "Noto Sans TC"', '700 20px "Noto Sans TC"', '900 20px "Noto Sans TC"', '700 20px "LXGW WenKai TC"'].forEach(function (f) { loads.push(document.fonts.load(f, sample + fixed + latin)); });
+      ['400 20px "Bodoni Moda"', '600 20px "Bodoni Moda"', 'italic 600 20px "Bodoni Moda"', '600 20px "Cormorant Garamond"', 'italic 600 20px "Cormorant Garamond"', '600 20px "Fraunces"', '700 20px "Fraunces"', '900 20px "Fraunces"', 'italic 700 20px "Fraunces"', 'italic 800 20px "Fraunces"', '400 20px "Josefin Sans"', '500 20px "Josefin Sans"', '700 20px "Josefin Sans"', '400 20px "Archivo Black"', '700 20px "Barlow Condensed"', '900 20px "Barlow Condensed"', 'italic 600 20px "Barlow Condensed"', 'italic 800 20px "Barlow Condensed"'].forEach(function (f) { loads.push(document.fonts.load(f, latin)); });
+      return Promise.race([Promise.all(loads).catch(function () {}), new Promise(function (r) { setTimeout(r, 9000); })]);
     });
   }
 
@@ -1066,6 +1389,8 @@
       A.lsSet('acj-author', v); sh.close(); setTimeout(openSetup, 220);
     };
   }
+  var DEF_TITLE = '奧捷聖誕朝聖之旅';
+  function bookTitle() { var t = window.JournalAPI.lsGet('acj-book-title', ''); return !t || t === '奧捷・聖誕十日遊記' ? DEF_TITLE : t; }
   function openSetup() {
     var A = window.JournalAPI, all = A.items();
     if (!all.length) { A.toast('還沒有任何紀錄，先拍照或寫見聞吧'); return; }
@@ -1074,7 +1399,7 @@
     var names = A.authorsAll();
     var st = { size: SIZES[A.lsGet(LS_SIZE, 'm')] ? A.lsGet(LS_SIZE, 'm') : 'm', pad: true, cover: null, authors: names.slice() };
     var html =
-      '<div class="jr-label" style="margin-top:4px">書名</div><input class="jr-input" data-k="title" maxlength="24" value="' + esc(A.lsGet('acj-book-title', '奧捷・聖誕十日遊記')) + '">' +
+      '<div class="jr-label" style="margin-top:4px">書名</div><input class="jr-input" data-k="title" maxlength="24" value="' + esc(bookTitle()) + '">' +
       '<div class="jr-label">副標題</div><input class="jr-input" data-k="sub" maxlength="30" value="' + esc(A.lsGet(LS_SUB, '維也納・布拉格的聖誕旅行')) + '">' +
       '<div class="jr-label">第一頁標語</div><input class="jr-input" data-k="slogan" maxlength="30" value="' + esc(A.lsGet(LS_SLOGAN, DEF_SLOGAN)) + '"><div class="jr-hint">直書排在第一頁，逗號後會換一行</div>' +
       '<div class="jr-label">收錄誰的紀錄</div><div class="jr-chips" data-k="who"></div>' +
@@ -1117,7 +1442,7 @@
     });
     K('go').onclick = function () {
       if (!st.authors.length) { A.toast('至少選一位記錄者'); return; }
-      var o = { title: K('title').value.trim() || '相約奧捷', sub: K('sub').value.trim(), authors: names.filter(function (n) { return st.authors.indexOf(n) >= 0; }), allNames: names, coverBlob: st.coverBlob || null, insideBlob: st.insideBlob || null, backBlob: st.backBlob || null, size: st.size, pad: st.pad };
+      var o = { title: K('title').value.trim() || DEF_TITLE, sub: K('sub').value.trim(), authors: names.filter(function (n) { return st.authors.indexOf(n) >= 0; }), allNames: names, coverBlob: st.coverBlob || null, insideBlob: st.insideBlob || null, backBlob: st.backBlob || null, size: st.size, pad: st.pad };
       o.slogan = K('slogan').value.trim() || DEF_SLOGAN; A.lsSet('acj-book-title', o.title); A.lsSet(LS_SUB, o.sub); A.lsSet(LS_SLOGAN, o.slogan); A.lsSet(LS_SIZE, o.size);
       sheet.close(); setTimeout(function () { openViewer(o); }, 220);
     };
@@ -1219,5 +1544,5 @@
     });
   }
 
-  window.BookMaker = { open: openSetup, _build: build, _render: render, _setColors: function (m) { colorOf = m; }, SIZES: SIZES };
+  window.BookMaker = { open: openSetup, _build: build, _render: render, _fonts: ensureFonts, _setColors: function (m) { colorOf = m; }, SIZES: SIZES };
 })();
