@@ -20,6 +20,7 @@
   // land：橫式（一頁放兩個雜誌頁）；tt：點點印（TinTint）尺寸，最少 40 頁
   var SIZES = {
     m: { label: '直式寫真本 14.4×19.2 cm', w: 144, h: 192, tt: true },
+    a5: { label: '直式 A5 14.8×21 cm', w: 148, h: 210 },
     a6: { label: '文庫本 A6 10.5×14.8 cm（直式）', w: 105, h: 148 },
     p: { label: '直式寫真本 19.5×26 cm', w: 195, h: 260, tt: true },
     s: { label: '橫式寫真本 19.2×14.4 cm', w: 192, h: 144, land: true, tt: true },
@@ -541,7 +542,7 @@
       p.text(dateSpan(), Wc / 2, H - 7.5, 4, F.bodoni, 400, gold, 'center', 0.6);
     } else {
       gh = H - 16; gw = Math.min(Wc * 0.6, gh * 0.95); gx = Wc - 7 - gw; gy = 8;
-      var tw = gx - 14, tl = wrap(o.title, 8, F.serif, 900, tw);
+      var tw = gx - 14, tl = o.title === DEF_TITLE ? ['奧捷', '聖誕之旅'] : wrap(o.title, 8, F.serif, 900, tw);
       if (tl.length > 3) tl = clamp(wrap(o.title, 6, F.serif, 900, tw), 3);
       var tsz = tl.length > 3 ? 6 : 8;
       tl.forEach(function (l, k) { p.text(l, 7, 26 + k * tsz * 1.3, tsz, F.serif, 900, gold, 'left', 0.4); });
@@ -589,46 +590,34 @@
     }
   }
 
-  // 封底：松綠布面中央一枚行李吊牌（燭光、冷杉、小飛機）
+  // 封底：和封面同一塊松綠布面，九扇窗合成一扇大窗，一條河串起走過的每個地方
   function drawEnd(p, bk, o, imgs) {
-    var H = bk.H, PW = bk.PW, c = p.c, A = window.JournalAPI, gold = '#E2BE6E';
+    var H = bk.H, PW = bk.PW, c = p.c, gold = '#E2BE6E', land = PW > H * 1.1, im = ARTI.back;
     p.bg('#082E21');
     var rs = rnd('linen2'); c.save(); c.globalAlpha = 0.05; c.strokeStyle = '#FFFFFF'; c.lineWidth = p.L(0.08);
     for (var i = 0; i < 160; i++) { var yy = rs() * H; c.beginPath(); c.moveTo(p.P(p.rx0), p.PY(yy)); c.lineTo(p.P(p.rx1), p.PY(yy + (rs() - 0.5))); c.stroke(); }
     c.restore();
-    var cx = PW / 2;
-    if (imgs[0]) {
-      var bw = Math.min(70, PW - 30), bh = H - 46, k = Math.min(bw / imgs[0].width, bh / imgs[0].height), iw = imgs[0].width * k, ih = imgs[0].height * k, ix = cx - iw / 2, iy = 16 + (bh - ih) / 2;
+    var hi = 'Frohe Weihnachten · Veselé Vánoce', x, y, w, h, tx, tw, ty;
+    if (land) { h = H - 16; w = h * 0.72; x = 9; y = 8; tx = x + w + (PW - x - w) / 2; tw = PW - x - w - 14; ty = H / 2 + 1; }
+    else { h = H - 33; w = Math.min(80, h * 0.735); x = (PW - w) / 2; y = 9; tx = PW / 2; tw = PW - 20; ty = H - 14.2; }
+    if (imgs[0]) {   // 自己選的封底照片：完整不裁切
+      var k = Math.min(w / imgs[0].width, h / imgs[0].height), iw = imgs[0].width * k, ih = imgs[0].height * k, ix = x + (w - iw) / 2, iy = y + (h - ih) / 2;
       p.img(imgs[0], ix, iy, iw, ih); c.strokeStyle = gold; c.lineWidth = p.L(0.4); c.strokeRect(p.P(ix - 1), p.PY(iy - 1), p.L(iw + 2), p.L(ih + 2));
     } else {
-      var tw = 24, th = 37, tx = cx - tw / 2, ty = H * 0.5 - th / 2, cut = 5;
-      var tag = function (inset) { c.beginPath(); c.moveTo(p.P(tx + cut + inset), p.PY(ty + inset)); c.lineTo(p.P(tx + tw - cut - inset), p.PY(ty + inset)); c.lineTo(p.P(tx + tw - inset), p.PY(ty + cut + inset)); c.lineTo(p.P(tx + tw - inset), p.PY(ty + th - inset)); c.lineTo(p.P(tx + inset), p.PY(ty + th - inset)); c.lineTo(p.P(tx + inset), p.PY(ty + cut + inset)); c.closePath(); };
-      tag(0); c.fillStyle = '#0B3A2A'; c.fill(); c.strokeStyle = gold; c.lineWidth = p.L(0.4); c.stroke();
-      tag(1.2); c.lineWidth = p.L(0.14); c.stroke();
-      circ(p, cx, ty + 4, 1.3, '#082E21', gold, 0.3);
-      c.strokeStyle = gold; c.lineWidth = p.L(0.35); c.beginPath(); c.moveTo(p.P(cx), p.PY(ty + 2.7)); c.bezierCurveTo(p.P(cx - 2), p.PY(ty - 4), p.P(cx - 9), p.PY(ty - 6), p.P(cx - 11), p.PY(ty - 3)); c.stroke();
-      c.beginPath(); c.moveTo(p.P(cx), p.PY(ty + 2.7)); c.bezierCurveTo(p.P(cx + 2), p.PY(ty - 4), p.P(cx + 9), p.PY(ty - 6), p.P(cx + 11), p.PY(ty - 3)); c.stroke();
-      c.beginPath(); c.ellipse(p.P(cx - 3), p.PY(ty - 2.5), p.L(3), p.L(1.4), -0.3, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.ellipse(p.P(cx + 3), p.PY(ty - 2.5), p.L(3), p.L(1.4), 0.3, 0, Math.PI * 2); c.stroke();
-      // 小飛機
-      c.save(); c.translate(p.P(cx + 3), p.PY(ty + 10)); c.rotate(-0.18); c.fillStyle = gold;
-      c.beginPath(); c.ellipse(0, 0, p.L(3.2), p.L(0.45), 0, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.moveTo(p.L(0.4), 0); c.lineTo(p.L(-1.2), p.L(2)); c.lineTo(p.L(-1.8), p.L(2)); c.lineTo(p.L(-0.8), 0); c.closePath(); c.fill();
-      c.beginPath(); c.moveTo(p.L(-2.4), 0); c.lineTo(p.L(-3.1), p.L(-1.1)); c.lineTo(p.L(-3.4), p.L(-1.1)); c.lineTo(p.L(-3), 0); c.closePath(); c.fill();
+      c.save(); archPath(p, x, y, w, h); c.clip(); p.rect(x, y, w, h, '#0B2E33');
+      if (im) {
+        var q = Math.max(w / im.width, h / im.height), aw = im.width * q, ah = im.height * q;
+        c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(im, p.P(x + (w - aw) / 2), p.PY(y + (h - ah) * 0.15), p.L(aw), p.L(ah));
+      }
       c.restore();
-      // 燭光與冷杉
-      var g = c.createRadialGradient(p.P(cx), p.PY(ty + 21), 0, p.P(cx), p.PY(ty + 21), p.L(7)); g.addColorStop(0, 'rgba(255,220,140,.35)'); g.addColorStop(1, 'rgba(255,220,140,0)');
-      c.fillStyle = g; c.fillRect(p.P(tx), p.PY(ty + 12), p.L(tw), p.L(18));
-      candle(p, cx, ty + 31, 2.6, gold, '#F4E7C6');
-      [[-1, 0.35], [1, -0.35]].forEach(function (s) {
-        c.strokeStyle = '#6E9A6A'; c.lineWidth = p.L(0.25);
-        var bx = cx + s[0] * 2, by = ty + 30.5; c.beginPath(); c.moveTo(p.P(bx), p.PY(by)); c.lineTo(p.P(bx + s[0] * 8), p.PY(by - 3)); c.stroke();
-        for (var n = 1; n <= 6; n++) { var px = bx + s[0] * n * 1.2, py = by - n * 0.42; c.beginPath(); c.moveTo(p.P(px), p.PY(py)); c.lineTo(p.P(px + s[0] * 0.8), p.PY(py - 1.2)); c.moveTo(p.P(px), p.PY(py)); c.lineTo(p.P(px + s[0] * 0.9), p.PY(py + 0.9)); c.stroke(); }
-      });
-      circ(p, cx - 4.2, ty + 30.2, 0.55, '#C23A32'); circ(p, cx - 3.3, ty + 30.8, 0.55, '#C23A32'); circ(p, cx + 3.9, ty + 30.4, 0.55, '#C23A32');
+      archPath(p, x, y, w, h); c.strokeStyle = gold; c.lineWidth = p.L(0.55); c.stroke();
+      archPath(p, x + 1.1, y + 1.1, w - 2.2, h - 2.2); c.strokeStyle = hexA(gold, 0.55); c.lineWidth = p.L(0.14); c.stroke();
+      [[x + 4.5, y + 4.5, 1.5], [x + 10.5, y + 2.2, 0.7], [x + 2.2, y + 11, 0.7]].forEach(function (s) { star4(p, s[0], s[1], s[2], gold, 4, 0.3); star4(p, 2 * x + w - s[0], s[1], s[2], gold, 4, 0.3); });
     }
-    p.text(o.title, cx, H - 17, fitSize(o.title, F.serif, 900, 4.4, PW - 20), F.serif, 900, gold, 'center', 0.3);
-    p.text(dateSpan(), cx, H - 12, 2.8, F.bodoni, 400, gold, 'center', 0.4);
-    p.text('Made with 相約奧捷', cx, H - 7, 2.2, F.josef, 400, hexA('#E2BE6E', 0.7), 'center', 0.3);
+    if (land) { star4(p, tx, ty - 12, 1.6, gold); ln(p, tx - 12, ty - 12, tx - 3.5, ty - 12, gold, 0.18); ln(p, tx + 3.5, ty - 12, tx + 12, ty - 12, gold, 0.18); }
+    p.text(o.title, tx, ty, fitSize(o.title, F.serif, 900, 5.2, tw), F.serif, 900, gold, 'center', 0.3);
+    p.text(dateSpan(), tx, ty + 5.2, fitSize(dateSpan(), F.bodoni, 400, 2.9, tw), F.bodoni, 400, gold, 'center', 0.4);
+    p.text(hi, tx, ty + 9.8, fitSize(hi, F.corm, 'italic 600', 3, tw), F.corm, 'italic 600', hexA(gold, 0.85), 'center', 0.1);
   }
 
   function folio(p, n) {   // 頁碼：左頁在左下、右頁在右下
@@ -1555,7 +1544,7 @@
     var size = bk.size, pg = sheet.pages[0];
     var p = Pen({ mmW: size.w, mmH: size.h, dw: bk.PW, dh: bk.H }, pm);
     p.W = bk.PW; p.region(0, -p.b, bk.PW + p.b); p.rightPage = pg.n % 2 === 1; capNo = {};
-    var recs = pageRecs(pg), artKeys = pg.t === 'cover' && !pg.photo ? ORDER : pg.t === 'open' ? [pg.city] : [];
+    var recs = pageRecs(pg), artKeys = pg.t === 'cover' && !pg.photo ? ORDER : pg.t === 'open' ? [pg.city] : pg.t === 'end' && !pg.photo ? ['back'] : [];
     useTheme(pg.city || 'praha');
     return Promise.all(artKeys.map(function (k) { return loadArt(k, hi || pg.t === 'open'); })).then(function () {
       if (hi && artKeys.some(function (k) { return !ARTI[k]; })) throw new Error('art');
@@ -1594,7 +1583,7 @@
     }
     return fontsReady.then(function () {
       if (!document.fonts || !document.fonts.load) return;
-      var sample = String(text || '').slice(0, 4000), fixed = '奧捷聖誕朝聖之旅桃園出發回到桃園聖誕快樂布拉格溫泉小鎮皮爾森午餐捷克百威庫倫洛夫國王湖貝希特斯加登鹽礦薩爾茲堡哈爾斯塔特維也納旅途美食筆記貼票根的地方目錄旅遊重點見聞照片說明續年月日';
+      var sample = String(text || '').slice(0, 4000), fixed = '奧捷聖誕之旅桃園出發回到桃園聖誕快樂布拉格溫泉小鎮皮爾森午餐捷克百威庫倫洛夫國王湖貝希特斯加登鹽礦薩爾茲堡哈爾斯塔特維也納旅途美食筆記貼票根的地方目錄旅遊重點見聞照片說明續年月日';
       var latin = 'PrahaWIENČeský KrumlovKarlovy VaryMariánské LázněPLZEŇBudějovický BudvarKÖNIGSSEESalzbergwerk BerchtesgadenSalzburgADVENT IN SALZBURGHallstattTPE→VIEDEPARTUREARRIVALGOURMETSTOPMemoTickets0123456789XIIFrohe Weihnachten · Veselé Vánoce—.';
       var loads = [
         '900 20px "Noto Serif TC"', '700 20px "Noto Serif TC"', '600 20px "Noto Serif TC"', '500 20px "Noto Serif TC"'
@@ -1627,8 +1616,8 @@
       A.lsSet('acj-author', v); sh.close(); setTimeout(openSetup, 220);
     };
   }
-  var DEF_TITLE = '奧捷聖誕朝聖之旅';
-  function bookTitle() { var t = window.JournalAPI.lsGet('acj-book-title', ''); return !t || t === '奧捷・聖誕十日遊記' ? DEF_TITLE : t; }
+  var DEF_TITLE = '奧捷聖誕之旅', OLD_TITLES = ['奧捷・聖誕十日遊記', '奧捷聖誕朝聖之旅'];
+  function bookTitle() { var t = window.JournalAPI.lsGet('acj-book-title', ''); return !t || OLD_TITLES.indexOf(t) >= 0 ? DEF_TITLE : t; }
   function openSetup() {
     var A = window.JournalAPI, all = A.items();
     if (!all.length) { A.toast('還沒有任何紀錄，先拍照或寫見聞吧'); return; }
@@ -1673,7 +1662,7 @@
     function drawSize() {
       K('size').innerHTML = Object.keys(SIZES).map(function (k) { return '<button class="jr-chip' + (st.size === k ? ' on' : '') + '" data-s="' + k + '" type="button">' + SIZES[k].label + '</button>'; }).join('');
       Array.prototype.forEach.call(K('size').children, function (b) { b.onclick = function () { st.size = b.dataset.s; drawSize(); }; });
-      K('sizehint').textContent = SIZES[st.size].land ? '橫式：每一頁放左右兩個雜誌頁，翻開就像一本攤開的雜誌。' : SIZES[st.size].tt ? '直式寫真本：每頁一個雜誌頁，至少 40 頁。' : '文庫本：口袋大小，一般印刷廠都能印。';
+      K('sizehint').textContent = SIZES[st.size].land ? '橫式：每一頁放左右兩個雜誌頁，翻開就像一本攤開的雜誌。' : SIZES[st.size].tt ? '直式寫真本：每頁一個雜誌頁，至少 40 頁。' : st.size === 'a5' ? 'A5：筆記本大小，一般印刷廠都能印。' : '文庫本：口袋大小，一般印刷廠都能印。';
     }
     K('pad').onclick = function () { st.pad = !st.pad; K('pad').classList.toggle('on', st.pad); };
     K('dedupe').onclick = function () { st.dedupe = !st.dedupe; K('dedupe').classList.toggle('on', st.dedupe); A.lsSet('acj-book-dedupe', st.dedupe ? '1' : '0'); };
