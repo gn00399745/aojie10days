@@ -681,7 +681,7 @@
       '<div class="jr-chips" style="margin-bottom:10px"><button class="jr-chip on" data-k="capnotes" type="button">也包含見聞</button><button class="jr-chip" data-k="capall" type="button">沒寫說明的照片也列出</button></div>' +
       '<button class="jr-btn block" data-x="captxt" type="button"' + (ALL.length ? '' : ' disabled') + '>⬇ 下載文字檔（.txt）</button>' +
       '<button class="jr-btn block" data-x="capcopy" type="button"' + (ALL.length ? '' : ' disabled') + '>📋 複製全部文字</button></div>' +
-      '<div class="jr-card"><h4>📥 匯入家人朋友的紀錄</h4><p>選擇收到的 JSON 檔（分成好幾包時可以一次全選）。已經有的會自動略過，同一個檔案匯入兩次也不會重複；對方修改過的見聞會更新成新版。</p>' +
+      '<div class="jr-card"><h4>📥 匯入家人朋友的紀錄</h4><p>選擇收到的 JSON 檔（檔名開頭是「奧捷紀錄_」，分成好幾包時可以一次全選）。從 LINE 存的檔案通常在「下載（Download）」；找不到時，在選檔畫面搜尋「奧捷」。已經有的會自動略過，同一個檔案匯入兩次也不會重複；對方修改過的見聞會更新成新版。</p>' +
       '<button class="jr-btn primary block" data-x="import" type="button">選擇 JSON 檔匯入</button><div data-k="in"></div></div>' +
       '<div class="jr-hint" data-k="quota" style="text-align:center;margin-top:14px;"></div>';
     var sheet = openSheet('分享與匯入', html);
@@ -747,7 +747,8 @@
     };
     sheet.querySelector('[data-x="all"]').onclick = function () { doExport(ALL, '全部 ' + ALL.length + ' 筆'); };
 
-    var jin = document.createElement('input'); jin.type = 'file'; jin.multiple = true; jin.accept = '.json,application/json,text/plain'; jin.style.display = 'none'; sheet.appendChild(jin);
+    var jin = document.createElement('input'); jin.type = 'file'; jin.multiple = true; jin.accept = '*/*';   // 不限類型：LINE 存下的檔案常不被手機認成 JSON，會變灰選不到；內容在 importFile 檢查
+    jin.style.display = 'none'; sheet.appendChild(jin);
     sheet.querySelector('[data-x="import"]').onclick = function () { jin.value = ''; jin.click(); };
     jin.onchange = function () {   // 可以一次選好幾包，依序匯入
       var fs = Array.prototype.slice.call(jin.files || []), box = K('in'), k = 0;
@@ -762,6 +763,7 @@
 
   function importFile(file, box) {
     var err = function (m) { box.innerHTML = '<div class="jr-hint" style="color:var(--red);margin-top:12px;">' + esc(m) + '</div>'; };
+    if (/^(image|video|audio)\//.test(file.type || '') || /\.(pdf|zip|apk)$/i.test(file.name || '')) { err('「' + file.name + '」不是紀錄檔。請選檔名開頭是「奧捷紀錄_」的檔案。'); return Promise.resolve(); }
     box.innerHTML = '<div class="jr-hint" style="margin-top:12px;">讀取檔案中…</div><div class="jr-progress"><i></i></div>';
     return reload().then(function () { return file.text(); }).then(function (txt) {
       var obj = null; try { obj = JSON.parse(txt); } catch (e) {}
