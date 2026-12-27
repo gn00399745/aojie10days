@@ -879,6 +879,164 @@
     return out;
   }
 
+  /* ---------- 直式內頁：滿版拼圖＋動態分頁 ----------
+     每頁由幾個「地點區塊」組成：標題、全寬的旅遊重點、照片拼圖。
+     拼圖用「切割樹」（一層橫排、一層直排交替）精算，照片不裁切、邊緣對齊；
+     再用動態規劃決定每頁放哪幾張，讓整段的留白最少、照片大小最勻稱。 */
+  var MG = 1.4, MW = 86, MX = 7, SHAPES = {};
+  function shapes(n, dir) {   // n 張照片、依時間順序的所有切法；dir 0=上下疊、1=左右排
+    var key = n + '|' + dir; if (SHAPES[key]) return SHAPES[key];
+    var out = [], other = 1 - dir;
+    (function rec(left, kids) {
+      if (!left) { if (kids.length > 1) out.push({ d: dir, k: kids }); return; }
+      for (var m = 1; m <= left; m++) { if (m === n) continue; (m === 1 ? [0] : shapes(m, other)).forEach(function (sh) { rec(left - m, kids.concat([sh])); }); }
+    })(n, []);
+    return SHAPES[key] = out;
+  }
+  // 高度是寬度的一次式：h = a·w + b
+  function affine(sh, ars, ptr) {
+    if (!sh) return { a: 1 / ars[ptr.i++], b: 0, k: null, d: 0 };
+    var ks = sh.k.map(function (c) { return affine(c, ars, ptr); }), gg = MG * (ks.length - 1), a = 0, b = 0;
+    if (!sh.d) { ks.forEach(function (n) { a += n.a; b += n.b; }); b += gg; }
+    else { var S = 0, T2 = 0; ks.forEach(function (n) { S += 1 / n.a; T2 += n.b / n.a; }); a = 1 / S; b = (T2 - gg) / S; }
+    return { a: a, b: b, k: ks, d: sh.d };
+  }
+  function placeTree(n, x, y, w, out) {
+    var h = n.a * w + n.b;
+    if (!n.k) { out.push({ x: x, y: y, w: w, h: n.r ? w * n.r : h }); return; }
+    n.k.forEach(function (c) {
+      if (!n.d) { placeTree(c, x, y, w, out); y += c.a * w + c.b + MG; }
+      else { var cw = (h - c.b) / c.a; placeTree(c, x, y, cw, out); x += cw + MG; }
+    });
+  }
+  // 一組照片在全寬時，各種高度下最好看的拼法
+  function mosaicMenu(recs) {
+    var n = recs.length, ars = recs.map(function (r) { return dims[r.id] || 1.33; }), pe = recs.map(isPeople), best = {};
+    (n === 1 ? [0] : shapes(n, 0).concat(shapes(n, 1))).forEach(function (sh) {
+      var t = affine(sh, ars, { i: 0 }), h = t.a * MW + t.b; if (!(h > 12 && h < 230)) return;
+      var ts = []; placeTree(t, 0, 0, MW, ts);
+      var q = 0, mx = 0, mn = 1e9, pa = 0, pn = 0, sa = 0, sn = 0, mn2 = 1e9;
+      for (var i = 0; i < n; i++) {
+        var m = Math.min(ts[i].w, ts[i].h), ar = ts[i].w * ts[i].h; if (!(m > 8)) return; mn2 = Math.min(mn2, m);
+        if (m < 25) q += (25 - m) * (25 - m) * 0.006;
+        mx = Math.max(mx, ar); mn = Math.min(mn, ar); if (pe[i]) { pa += ar; pn++; } else { sa += ar; sn++; }
+      }
+      if (n > 1) q += Math.max(0, Math.log(mx / mn) - 0.9) * 0.35;
+      if (pn && sn) { var ra = (pa / pn) / (sa / sn); if (ra < 1.25) q += (1.25 - ra) * 0.6; }
+      var bk = Math.round(h / 1.5); if (!best[bk] || q < best[bk].q) best[bk] = { h: h, q: q, t: t, f: 1, m: mn2 };
+    });
+    // 單張照片可以自己縮窄置中，不必拖著同頁其他照片一起變小
+    if (n === 1) { var t1 = affine(0, ars, { i: 0 }); [0.86, 0.72, 0.6, 0.5, 0.42].forEach(function (f) { var h = t1.a * MW * f, m = Math.min(MW * f, h); if (h > 20 && m > 20) best['f' + f] = { h: h, q: (1 - f) * 0.35 + (m < 25 ? (25 - m) * (25 - m) * 0.006 : 0), t: { a: t1.a * f, b: 0, k: null, d: 0, r: t1.a }, f: f, m: m }; }); }
+    return Object.keys(best).map(function (k) { return best[k]; }).sort(function (a, b) { return a.q - b.q; });
+  }
+  // 幾個拼圖共用高度 Hm：挑出總高最接近、最好看的組合；太高就一起等比縮窄並置中
+  function fitMenus(menus, Hm) {
+    var best = null, cap = menus.length === 1 ? 999 : menus.length === 2 ? 40 : 14;
+    (function rec(i, a, b, q, pick) {
+      if (i === menus.length) {
+        var w = Math.min(MW, (Hm - b) / a), h = a * w + b; if (w < 30) return;
+        var used = pick.reduce(function (z, m) { return z + w * m.f * (m.t.a * w + m.t.b); }, 0), waste = 1 - used / (MW * Hm), c = q + waste * 7 + (w < MW * 0.86 ? (0.86 - w / MW) * 3 : 0);
+        if (w < MW) pick.forEach(function (m) { var ms = m.m * w / MW; if (ms < 25) c += (25 - ms) * (25 - ms) * 0.006 - (m.m < 25 ? (25 - m.m) * (25 - m.m) * 0.006 : 0); });
+        if (!best || c < best.c) best = { c: c, w: w, h: h, pick: pick, waste: waste };
+        return;
+      }
+      for (var k = 0; k < menus[i].length && k < cap; k++) { var m = menus[i][k]; if (best && q + m.q > best.c) break; rec(i + 1, a + m.t.a, b + m.t.b, q + m.q, pick.concat([m])); }
+    })(0, 0, 0, 0, []);
+    return best;
+  }
+  function stripOf(text) {   // 旅遊重點：全寬一條，左邊標籤、右邊內文
+    var ls = wrap(text, 2.75, SANS, 400, MW - 21); return { lines: ls, h: Math.max(8.2, 4 + ls.length * 4.15) };
+  }
+  // gs：[{ pl, info, notes, photos }]；first：{ hero, rows }（每日第一頁）；food：美食頁
+  function flow(gs, H, o) {
+    var U = [], memo = {}, TOP = 14, topOf = function (i) { return o.food && !i ? 29 : TOP; }, BOT = H - 11, maxN = 7, pageC = o.pageC || 0.95;
+    gs.forEach(function (g, gi) {
+      g.strip = g.info ? stripOf(g.info) : null;
+      g.cards = g.notes.map(function (r) { return { r: r, lines: wrap(r.text, NS, SANS, 400, MW - 6), attr: true, label: r.capCard ? '照片說明' : r.star ? '重點見聞' : 'Memo' }; });
+      g.th = 11.5 + (g.strip ? g.strip.h + 2.6 : 0) + g.cards.reduce(function (a, c) { return a + noteGeom(c.r, MW, c.lines) + 2.6; }, 0);
+      if (!g.photos.length) U.push({ g: gi, r: null, s: true });
+      g.photos.forEach(function (r, k) { U.push({ g: gi, r: r, s: !k, k: k }); });
+    });
+    function menuOf(i, j) { var k = i + '-' + j; return memo[k] || (memo[k] = mosaicMenu(U.slice(i, j).map(function (u) { return u.r; }))); }
+    function blocksOf(i, j) { var bs = []; for (var k = i; k < j; k++) { var b = bs[bs.length - 1]; if (!b || b.g !== U[k].g) bs.push(b = { g: U[k].g, i: k, j: k + 1, s: U[k].s, n: U[k].r ? 1 : 0 }); else { b.j = k + 1; b.n++; } } return bs; }
+    function tryPage(i, j, top, extraRecs, cont) {
+      var bs = blocksOf(i, j); if (cont) { if (!bs[0].n) return null; bs[0].s = false; } if (bs.length > 3) return null;
+      var fixed = 0, recs = (extraRecs || []).slice();
+      bs.forEach(function (b, k) { if (b.n > maxN) fixed = 1e9; fixed += (b.s ? gs[b.g].th : 0) + (k ? 4.5 : 0); for (var q = b.i; q < b.j; q++) if (U[q].r) recs.push(U[q].r); });
+      var Hm = BOT - capBlockH(recs, MW) - top - fixed, ph = bs.filter(function (b) { return b.n; });
+      if (!ph.length) return Hm < 0 ? null : { c: pageC + Hm / (BOT - 14) * 5, bs: bs, fit: null, Hm: Hm };
+      if (Hm < 22 * ph.length) return null;
+      var f = fitMenus(ph.map(function (b) { return menuOf(b.i, b.j); }), Hm); if (!f) return null;
+      return { c: pageC + f.c * Hm / (BOT - 14) + (bs.length > 2 ? 0.15 : 0), bs: bs, fit: f, Hm: Hm };
+    }
+    // 每日第一頁：橫幅照片滿寬、標題在下；直幅照片靠左、標題與行程在右
+    function firstPages() {
+      var h = o.first.hero, ar = h ? dims[h.id] || 1.5 : 0, out = [];
+      var th = 12 + (o.first.rows - 1) * 4.2 + 9;
+      if (!h) return [{ hh: 0, hw: 0, top: 8 + th, w: 0 }];
+      if (ar >= 1.05) [1, 0.92, 0.84, 0.76, 0.68, 0.6].forEach(function (k) { var w = MW * k, hh = w / ar; if (hh <= 90) out.push({ hh: hh, hw: w, top: 8 + hh + 6 + th, w: (1 - k) * 3 }); });
+      else [56, 52, 48, 44, 40, 36].forEach(function (w) { var hh = w / ar; if (hh <= 98 && hh > 44) out.push({ hh: hh, hw: w, side: true, top: 8 + hh + 5, w: Math.abs(w - 50) * 0.012 }); });
+      return out;
+    }
+    var N = U.length, F = new Array(N + 1), pages = [];
+    F[N] = { c: 0 };
+    for (var i = N - 1; i >= 0; i--) {
+      var best = null;
+      for (var j = i + 1; j <= Math.min(N, i + 9); j++) { var t = tryPage(i, j, topOf(i)); if (t && F[j] && (!best || t.c + F[j].c < best.c)) best = { c: t.c + F[j].c, j: j, pg: t }; }
+      F[i] = best;
+    }
+    var at = 0;
+    if (o.first) {
+      var bf = null, G0 = null;
+      // 第一頁也可以只放主圖＋第一站的標題與重點，照片從下一頁開始
+      if (N && U[0].r) for (var j0 = 1; j0 <= Math.min(N, 9); j0++) { var t0 = tryPage(0, j0, TOP, null, true); if (t0 && F[j0] && (!G0 || t0.c + F[j0].c < G0.c)) G0 = { c: t0.c + F[j0].c, j: j0, pg: t0 }; }
+      firstPages().forEach(function (v) {
+        for (var j = 0; j <= Math.min(N, 7); j++) {
+          var room = BOT - v.top, t = j ? tryPage(0, j, v.top, o.first.hero ? [o.first.hero] : []) : { c: pageC + Math.max(0, room) / (BOT - 14) * 7 + (N ? 0.2 : 0), bs: [], fit: null, Hm: room };
+          if (!t || !F[j] || room < 0) continue;
+          var c = t.c + v.w + F[j].c; if (!bf || c < bf.c) bf = { c: c, j: j, pg: t, v: v };
+        }
+        var left = BOT - v.top - (N ? gs[0].th : 0) - (o.first.hero ? capBlockH([o.first.hero], MW) : 0);
+        if (G0 && left >= 0) { var c2 = pageC + 0.25 + left / (BOT - 14) * 7 + v.w + G0.c; if (!bf || c2 < bf.c) bf = { c: c2, j: G0.j, pg: { bs: [{ g: 0, i: 0, j: 0, s: true, n: 0 }], fit: null, Hm: left }, v: v, next: G0.pg }; }
+      });
+      if (!bf) bf = { j: 0, pg: { bs: [], fit: null, Hm: 0 }, v: firstPages().pop() };
+      pages.push(emit(bf.pg, bf.v.top, bf.v)); if (bf.next) pages.push(emit(bf.next, TOP, null)); at = bf.j;
+    }
+    if (o.tail) {   // 文字頁剩下的空間直接接照片；放不下才另起一頁
+      var tTop = Math.max.apply(null, o.tail.items.map(function (e) { return e.y + (e.h || 11.5); })) + 3, bt = null;
+      for (var a = 1; a <= Math.min(N, 9); a++) [tTop, TOP].forEach(function (tp) {
+        var t = tryPage(0, a, tp, null, true), c; if (!t || !F[a]) return;
+        c = t.c + F[a].c + (tp === TOP ? pageC + (BOT - tTop) / (BOT - 14) * 5 : 0); if (!bt || c < bt.c) bt = { c: c, j: a, pg: t, top: tp };
+      });
+      if (bt) {
+        var lt = emit(bt.pg, bt.top, null);
+        if (bt.top === TOP) pages.push(o.tail, lt); else { lt.items = o.tail.items.concat(lt.items); lt.heads = o.tail.heads.concat(lt.heads); lt.cont = o.tail.cont || lt.cont; pages.push(lt); }
+        at = bt.j;
+      } else pages.push(o.tail);
+    }
+    while (at < N) { var f = F[at]; if (!f) break; var fp = emit(f.pg, topOf(at), null); fp.big = o.food && !at; pages.push(fp); at = f.j; }
+    return pages;
+    function emit(pg, top, v) {
+      var items = [], y = top, m = 0, heads = [], last = '', cont = '';
+      // 剩下的一點高度平均分到區塊之間，不全部堆在頁尾
+      var slack = pg.fit ? Math.max(0, pg.Hm - pg.fit.h) : 0, sp = pg.bs.length > 1 ? Math.min(6, slack / pg.bs.length) : 0;
+      pg.bs.forEach(function (b, k) {
+        var g = gs[b.g]; if (k) y += 4.5 + sp; last = g.pl.label;
+        if (b.s) {
+          items.push({ k: 'head', it: { pl: g.pl }, x: MX, y: y, w: MW }); heads.push(g.pl.name + '|' + g.pl.label); y += 11.5;
+          if (g.strip) { items.push({ k: 'strip', it: g.strip, x: MX, y: y, w: MW, h: g.strip.h }); y += g.strip.h + 2.6; }
+          g.cards.forEach(function (c) { var h = noteGeom(c.r, MW, c.lines); items.push({ k: 'note', it: c, x: MX, y: y, w: MW, h: h }); y += h + 2.6; });
+        } else if (!k) cont = g.pl.label;
+        if (b.n) {
+          var ts = [], w = pg.fit.w, t = pg.fit.pick[m++].t; var bw = w * pg.fit.pick[m - 1].f; placeTree(t, MX + (MW - bw) / 2, y, bw, ts);
+          ts.forEach(function (q, z) { items.push({ k: 'photo', it: { r: U[b.i + z].r }, x: q.x, y: q.y, w: q.w, h: q.h }); });
+          y += t.a * w + t.b;
+        }
+      });
+      return { items: items, heads: heads, cont: cont, v: v };
+    }
+  }
+
   /* ---------- 組書 ---------- */
   var dims = {};
   function preloadDims(recs) {
@@ -946,7 +1104,13 @@
         var mealPh = dayPhotos.filter(function (r) { return !used[r.id] && mealNames.indexOf(r.place) >= 0; });
         var foodPages = [];
         var fcity = function (ch) { return recCity[ch[0].id] || c0; };
-        if (D && mealPh.length >= 2) {   // 要省頁數：同一座城的餐廳合在一起排
+        if (!size.land) {   // 直式：同一座城的餐廳連著排；不到四張就留在當天行程裡
+          al.forEach(function (ct) {
+            var part = mealPh.filter(function (r) { return (recCity[r.id] || c0) === ct; }).sort(A.byTime); if (part.length < 4) return;
+            var fg = [], by = {}; part.forEach(function (r) { if (!by[r.place]) { by[r.place] = { pl: { kind: 'meal', name: r.place, label: r.place }, info: '', notes: [], photos: [] }; fg.push(by[r.place]); } by[r.place].photos.push(r); used[r.id] = 1; });
+            foodPages.push({ t: 'mix', food: true, day: day, city: ct, gs: fg });
+          });
+        } else if (D && mealPh.length >= 2) {   // 要省頁數：同一座城的餐廳合在一起排
           al.forEach(function (ct) {
             var part = mealPh.filter(function (r) { return (recCity[r.id] || c0) === ct; }); if (!part.length) return;
             chunkW(part, foodCap, wf).forEach(function (ch) { var nm = []; ch.forEach(function (r) { if (nm.indexOf(r.place) < 0) nm.push(r.place); }); foodPages.push({ t: 'food', day: day, city: ct, place: nm.join('・'), photos: ch }); });
@@ -996,38 +1160,25 @@
           }
           var first = si === 0;
           if (!size.land) {
-            // 直式：兩欄拼貼（每個地點先放 2 張照片），其餘照片接在後面排成照片牆
-            var spec = { x0: 7, w: 86, cols: 2, gut: 4 }, seq = [], extra = {};
-            seg.gs.forEach(function (g) { seq = seq.concat(textSeq(g, spec, inlineN)); if (g.rest.length) extra[g.pl.name + '|' + g.pl.label] = g.rest; });
-            var heroH = 0, dayPages = [];
-            if (first && !hero && !seq.length) dayPages = [];   // 這天只有章首、沒有其他紀錄：不留一頁空白
-            else if (first) {
-              var routeN = clamp(wrap(stopsLine(day), 3, SANS, 600, 86), 2).length;
-              // 最後一頁只剩一點點時，把開場大照片縮小一些，避免浪費一頁
-              (D >= 3 ? [0.31, 0.24] : [0.4, 0.31, 0.24]).some(function (k) {
-                heroH = hero ? Math.min(H * k, 86 / (dims[hero.id] || 1.5)) : 0;
-                dayPages = paginate(seq, 8 + heroH + (hero ? 6 : 0) + 12 + (routeN - 1) * 4.2 + 6, H, spec, 14, hero && capText(hero) ? capEntryLines(hero, spec.w).length * CL + 3.2 : 0);
-                return dayPages.length === 1 || dayPages[dayPages.length - 1].items.length >= 2;
-              });
-            } else if (seq.length) dayPages = paginate(seq, 14, H, spec, 14);
-            var carry = { ph: [], nm: [] };
-            dayPages.forEach(function (pg, k) {
-              L.push({ t: 'day', day: day, city: city, first: first && k === 0, hero: first && k === 0 ? hero : null, heroH: heroH, lay: pg });
-              // 照片牆：每個地點自成一頁；只剩一兩張的地點合在一起，不浪費整頁
-              var walls = [], pool = carry.ph, poolN = carry.nm; carry = { ph: [], nm: [] };
-              pg.heads.forEach(function (key) {
-                var ex = extra[key]; if (!ex) return; delete extra[key];
-                if (ex.length < 3) { pool = pool.concat(ex); poolN.push(key.split('|')[1]); return; }
-                chunkW(ex, wallCap, wf).forEach(function (ch) { walls.push({ t: 'wall', day: day, city: city, place: key.split('|')[1], photos: ch }); });
-              });
-              if (pool.length) {
-                var lastW = walls[walls.length - 1];
-                if (pool.length < 3 && lastW && lastW.photos.reduce(function (a, r) { return a + wf(r); }, 0) + pool.reduce(function (a, r) { return a + wf(r); }, 0) <= wallCap + 1) { lastW.photos = lastW.photos.concat(pool); lastW.place = [lastW.place].concat(poolN).join('・'); }
-                else if (pool.length < 3 && k < dayPages.length - 1) carry = { ph: pool, nm: poolN };   // 先留到下一頁一起排
-                else if (pool.length < 3 && (lastW = L.filter(function (x) { return x.t === 'wall' && x.day === day && x.city === city; }).pop()) && lastW.photos.reduce(function (a, r) { return a + wf(r); }, 0) + pool.length <= wallCap + 2) { lastW.photos = lastW.photos.concat(pool); if (lastW.place.indexOf(poolN[0]) < 0) lastW.place = [lastW.place].concat(poolN).join('・'); }
-                else chunkW(pool, wallCap, wf).forEach(function (ch) { walls.push({ t: 'wall', day: day, city: city, place: poolN.join('・'), photos: ch }); });
+            // 直式：滿版拼圖。文字特別長的地點先用文字頁排完，照片再接著排
+            var spec1 = { x0: 7, w: 86, cols: 1, gut: 0 }, parts = [[]];
+            seg.gs.forEach(function (g) {
+              var long = g.notes.reduce(function (a, r) { return a + noteGeom(r, 86, wrap(r.text, NS, SANS, 400, 80)) + 2.6; }, 0) > 52;
+              if (!long) { parts[parts.length - 1].push(g); return; }
+              var ph = g.photos; parts.push({ text: textSeq(Object.assign({}, g, { photos: [] }), spec1, 0) });
+              parts.push(ph.length ? [{ pl: g.pl, info: '', notes: [], photos: ph, cont: true }] : []);
+            });
+            var pc = [0.95, 1.2, 1.5, 1.9, 2.4, 3][D];
+            var tail = null;
+            parts.forEach(function (pt, k) {
+              var isF = first && k === 0;
+              if (pt.text) {
+                var tp = paginate(pt.text, 14, H, spec1, 14), nx = parts[k + 1]; if (nx && nx.length) tail = tp.pop();
+                tp.forEach(function (pg) { L.push({ t: 'day', day: day, city: city, first: false, lay: pg }); }); return;
               }
-              walls.forEach(function (wl) { L.push(wl); });
+              if (!pt.length && !(isF && (hero || seg.gs.length))) return;   // 這天只有章首、沒有其他紀錄：不留一頁空白
+              var tl = tail; tail = null;
+              flow(pt, H, { pageC: pc, tail: tl, first: isF ? { hero: hero, rows: clamp(wrap(stopsLine(day), 3, SANS, 600, 86), 2).length } : null }).forEach(function (lay, z) { L.push({ t: 'mix', day: day, city: city, first: isF && z === 0, hero: isF && z === 0 ? hero : null, lay: lay }); });
             });
           } else {
             // 橫式：開場頁＝照片＋標題與行程；之後每頁＝左側文字欄＋右側照片牆
@@ -1058,7 +1209,11 @@
               if (pending.length) chunkW(pending, lwallCap, wf).forEach(function (pp) { L.push({ t: 'wall', day: day, city: city, place: phPlace, photos: pp }); });
             });
           }
-          foodPages.forEach(function (fp) { if (fp.city === city) L.push(fp); });
+          foodPages.forEach(function (fp) {
+            if (fp.city !== city) return;
+            if (!fp.gs) { L.push(fp); return; }
+            flow(fp.gs, H, { food: true, pageC: [0.95, 1.2, 1.5, 1.9, 2.4, 3][D] }).forEach(function (lay) { L.push({ t: 'mix', food: true, day: day, city: city, lay: lay }); });
+          });
         });
       });
       toc.photos = [pick(), pick(), pick()].filter(Boolean);
@@ -1096,24 +1251,25 @@
     var H = bk.H, PW = bk.PW, A = window.JournalAPI, c = p.c, landL = bk.size.land;
     p.bg(C.paper);
     var pine = C.olive, gold = '#9A7330';
-    p.text('CONTENTS', 7, 13, 2.6, F.josef, 700, pine, 'left', 1);
-    star4(p, 7 + textW('CONTENTS', 2.6, F.josef, 700) + 9.5, 12.1, 1.1, gold);
+    var cy = landL ? 10 : 13;
+    p.text('CONTENTS', 7, cy, 2.6, F.josef, 700, pine, 'left', 1);
+    star4(p, 7 + textW('CONTENTS', 2.6, F.josef, 700) + 9.5, cy - 0.9, 1.1, gold);
     var credits = ['發行　' + o.authors.join('、'), '製作　相約奧捷 App', '出刊　' + A.tripRange().slice(0, 4) + '.' + A.dayDate(DAYS[DAYS.length - 1]).split('/')[0]];
-    if (landL) p.text(clamp(wrap(credits.join('　'), 2.1, F.sans, 400, 60), 1)[0], 7, 30.5, 2.1, F.sans, 400, C.soft);
-    else credits.forEach(function (t, i) { p.text(clamp(wrap(t, 2.1, F.sans, 400, 30), 1)[0], 93, 13 + i * 3.4, 2.1, F.sans, 400, C.soft, 'right'); });
+    if (!landL) credits.forEach(function (t, i) { p.text(clamp(wrap(t, 2.1, F.sans, 400, 30), 1)[0], 93, 13 + i * 3.4, 2.1, F.sans, 400, C.soft, 'right'); });
     var map = {}; pg.photos.forEach(function (r, i) { map[r.id] = imgs[i]; });
     if (landL) { if (pg.photos.length) mosaic(p, pg.photos, map, 72, 8, PW - 79, H - 18, true); }
     else {
-      var colX = 67, cw = 26, top = 34, bottom = H - 12, n = imgs.length || 1, gh = (bottom - top - (n - 1) * 2.4) / n;
-      imgs.forEach(function (im, i) { p.img(im, colX, top + i * (gh + 2.4), cw, gh); });
+      var colX = 67, cw = 26, top = 34, bottom = H - 12, n = imgs.length || 1, py = top;
+      var hs = pg.photos.map(function (r) { return cw / (dims[r.id] || 1.33); }), k = Math.min(1, (bottom - top - (n - 1) * 2) / (hs.reduce(function (a, b) { return a + b; }, 0) || 1));
+      imgs.forEach(function (im, i) { p.img(im, colX + cw * (1 - k), py, cw * k, hs[i] * k); py += hs[i] * k + 2; });
     }
     var y = landL ? 18 : 22, tsz = landL ? 5.6 : 6.8;
     var tl = clamp(wrap(o.title, tsz, F.serif, 900, landL ? 60 : 56), 2);
     tl.forEach(function (l, i) { p.text(l, 7, y + i * tsz * 1.2, tsz, F.serif, 900, pine, 'left', 0.3); }); y += (tl.length - 1) * tsz * 1.2 + 5.6;
     if (o.sub) { p.text(clamp(wrap(o.sub, 3, F.sans, 500, 56), 1)[0], 7.2, y, 3, F.sans, 500, C.soft); y += 4.6; }
-    if (landL) y += 3;
+    if (landL) { p.text(clamp(wrap(credits.join('　'), 2.1, F.sans, 400, 60), 1)[0], 7.2, y - 0.4, 2.1, F.sans, 400, C.soft); y += 3; }
     var days = DAYS.filter(function (d) { return bk.dayStart[d.id] != null; });
-    var avail = H - (landL ? 16 : 22) - y, step = Math.min(landL ? 9 : 13, Math.max(landL ? 4.8 : 7.5, avail / Math.max(1, days.length + (landL ? 2.2 : 1.4))));
+    var avail = H - (landL ? 16 : 22) - y, step = Math.min(landL ? 9 : 13, Math.max(landL ? 4.8 : 6.6, landL ? avail / Math.max(1, days.length + 2.2) : (H - 22 - y - (Math.ceil(o.authors.length / 2) - 1) * 5.5) / Math.max(1, days.length)));
     y += 4;
     days.forEach(function (d) {
       var n = bk.dayStart[d.id], num = (n < 10 ? '0' : '') + n, cities = [];
@@ -1123,11 +1279,11 @@
       sx += 1;
       var sub = A.dayDate(d) + '　' + cities.map(function (ct) { return TH[ct].la; }).join(' · ');
       if (landL) {
-        p.text(clamp(wrap(d.short, 3.4, F.serif, 900, 34 - sx), 1)[0], sx, y + 0.6, 3.4, F.serif, 900, C.ink);
-        p.text(clamp(wrap(sub, 2, F.sans, 400, 30), 1)[0], 66, y + 0.4, 2, F.sans, 400, C.soft, 'right');
+        p.text(d.short, sx, y + 0.6, fitSize(d.short, F.serif, 900, 3.4, 43 - sx), F.serif, 900, C.ink);
+        p.text(sub, 68, y + 0.4, fitSize(sub, F.sans, 400, 2, 23.5), F.sans, 400, C.soft, 'right');
       } else {
-        p.text(clamp(wrap(d.short, 4, F.serif, 900, 56 - sx), 1)[0], sx, y + 0.9, 4, F.serif, 900, C.ink);
-        p.text(clamp(wrap(sub, 2.2, F.sans, 400, 50), 1)[0], sx + 0.2, y + 4.5, 2.2, F.sans, 400, C.soft);
+        p.text(clamp(wrap(d.short, 3.7, F.serif, 900, 63 - sx), 1)[0], sx, y + 0.5, 3.7, F.serif, 900, C.ink);
+        p.text(sub, sx + 0.2, y + 3.4, fitSize(sub, F.sans, 400, 2, 62.5 - sx), F.sans, 400, C.soft);
       }
       y += step;
     });
@@ -1185,6 +1341,51 @@
     if (pg.first && pg.hero && capNo[pg.hero.id]) badge(p, capNo[pg.hero.id], 7 + (86 - Math.min(86, pg.heroH * (dims[pg.hero.id] || 1.5))) / 2 + 1.6, 8 + pg.heroH + 2.8);
     drawItems(p, pg, imgs);
     drawCapBlock(p, list, pg.lay.spec.x0, pg.lay.spec.w, H - 8);
+    folio(p, pg.n);
+  }
+
+  // 直式內頁（滿版拼圖）
+  function drawMix(p, bk, pg, imgs) {
+    var H = bk.H, d = pg.day, lay = pg.lay, v = lay.v;
+    p.bg(C.paper);
+    if (pg.first) {
+      var hx = 7, hh = v.hh, y0 = 8 + hh + (hh ? 6 : 0);
+      if (pg.hero && hh) p.img(imgs.hero, hx = v.side ? 7 : 7 + (86 - v.hw) / 2, 8, v.hw, hh);
+      if (v.side) {   // 標題與行程放在照片右側
+        var tx = 7 + v.hw + 5, tw = 93 - tx, ty = 8;
+        p.text(d.label.toUpperCase(), tx, ty + 2.4, 2.8, F.josef, 700, C.olive, 'left', 0.5);
+        p.text(dayDateLabel(d), tx, ty + 6.8, 2.5, F.sans, 500, C.soft);
+        var tl = clamp(wrap(d.short, 5.6, F.serif, 900, tw), 4); p.lines(tl, tx, ty + 15, 5.6, 7, F.serif, 900, C.olive); ty += 15 + (tl.length - 1) * 7 + 5.5;
+        p.text(T.la, tx, ty, 3.4, F.corm, 'italic 600', C.olive); ty += 3.4; ln(p, tx, ty, tx + tw, ty, hexA(C.olive, 0.5), 0.15); ty += 5.2;
+        d.stops.some(function (st) {
+          var ls = clamp(wrap(st.name.replace(/（.*?）/g, ''), 2.7, SANS, 500, tw - 3.4), 2); if (ty + ls.length * 3.7 > 8 + hh + 1) return true;
+          circ(p, tx + 0.8, ty - 0.95, 0.55, C.olive); p.lines(ls, tx + 3.4, ty, 2.7, 3.7, SANS, 500, C.ink); ty += ls.length * 3.7 + 1.5; return false;
+        });
+      } else {
+        p.text(d.label.toUpperCase() + '　' + dayDateLabel(d), 7, y0 + 3, 2.5, F.josef, 700, C.olive, 'left', 0.4);
+        p.text(T.la, 93, y0 + 3.2, 3.4, F.corm, 'italic 600', C.olive, 'right');
+        p.text(clamp(wrap(d.short, 6.4, F.serif, 900, 86), 1)[0], 7, y0 + 11, 6.4, F.serif, 900, C.olive);
+        p.lines(clamp(wrap(stopsLine(d), 3, SANS, 600, 86), 2), 7, y0 + 16, 3, 4.2, SANS, 500, C.soft);
+      }
+    } else if (pg.food && lay.big) {
+      p.text('GOURMET', 7, 13, 2.5, F.josef, 700, C.olive, 'left', 0.6);
+      p.text('旅途美食', 7, 21.5, 6.4, F.serif, 900, C.olive);
+      p.text(clamp(wrap(d.label + '｜' + (lay.cont || d.short), 2.8, F.sans, 500, 50), 1)[0], 93, 21.3, 2.8, F.sans, 500, C.soft, 'right');
+      p.text(T.la, 93, 13.2, 3.2, F.corm, 'italic 600', C.olive, 'right');
+      p.rect(7, 24.5, 86, 0.18, C.olive);
+    } else topBar(p, d, lay.cont);
+    var ph = lay.items.filter(function (e) { return e.k === 'photo'; }), list = numberCaps([pg.first ? pg.hero : null].concat(ph.map(function (e) { return e.it.r; })));
+    if (pg.first && pg.hero && capNo[pg.hero.id]) badge(p, capNo[pg.hero.id], hx + 2.6, 10.6);
+    lay.items.forEach(function (e) {
+      if (e.k === 'head') placeHead(p, e.it, e.x, e.y, e.w);
+      else if (e.k === 'strip') {
+        p.rect(e.x, e.y, e.w, e.h, hexA(C.olive, 0.05)); p.rect(e.x, e.y, 0.5, e.h, C.olive);
+        p.text('旅遊重點', e.x + 3, e.y + 5.1, 2.5, F.sans, 700, C.olive, 'left', 0.2);
+        p.lines(e.it.lines, e.x + 18, e.y + 5.1, 2.75, 4.15, SANS, 400, C.ink);
+      } else if (e.k === 'note') card(p, e.it, e.x, e.y, e.w, e.h);
+      else { p.img(imgs[e.it.r.id], e.x, e.y, e.w, e.h); tileCaption(p, e.it.r, e, false); }
+    });
+    drawCapBlock(p, list, 7, 86, H - 9);
     folio(p, pg.n);
   }
 
@@ -1350,6 +1551,7 @@
       else if (pg.t === 'inside') drawInside(p, bk, o, imgs[0]);
       else if (pg.t === 'toc') drawToc(p, bk, o, imgs, pg);
       else if (pg.t === 'open') drawOpen(p, bk, pg);
+      else if (pg.t === 'mix') drawMix(p, bk, pg, map);
       else if (pg.t === 'day') drawDay(p, bk, pg, map);
       else if (pg.t === 'wall') drawWall(p, bk, pg, map);
       else if (pg.t === 'lopen') drawLOpen(p, bk, pg, map);
