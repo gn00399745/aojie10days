@@ -19,7 +19,7 @@
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function uid(p) { return (p || 'p') + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
-  function mb(n) { return n >= 1048576 ? (n / 1048576).toFixed(n > 1e8 ? 0 : 1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function mb(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' GB' : n >= 1048576 ? (n / 1048576).toFixed(n > 1e8 ? 0 : 1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function localStamp(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   function niceTime(s) { var m = String(s || '').match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/); return m ? (+m[2]) + '/' + (+m[3]) + ' ' + m[4] + ':' + m[5] : ''; }
@@ -608,9 +608,61 @@
   function metaOf(r) {
     var m = { id: r.id, kind: r.kind || 'photo', day: r.day, place: r.place, author: r.mine ? author() : r.author, takenAt: r.takenAt, addedAt: r.addedAt };
     if (isNote(r)) { m.text = r.text; m.star = !!r.star; if (r.editedAt) m.editedAt = r.editedAt; }
-    else { m.fp = r.fp; m.note = r.note; m.name = r.name; m.type = r.type; m.size = r.size; if (r.people) m.people = r.people; if (r.peopleSet) m.peopleSet = r.peopleSet; if (r.exif) m.exif = true; if (r.dayPicked) m.dayPicked = true; }
+    else { m.fp = r.fp; m.note = r.note; m.name = r.name; m.type = r.type; m.size = r.size; if (r.people) m.people = r.people; if (r.peopleSet) m.peopleSet = r.peopleSet; if (r.exif) m.exif = true; if (r.dayPicked) m.dayPicked = true; if (r.small) m.small = true; }
     return m;
   }
+  // 整本一個檔（.acj）：開頭是目錄，後面直接接上照片原檔。照片不轉成文字、也不讀進記憶體，所以幾 GB 也能一次存成一個檔
+  var ONE = 'ACJ-ONE1', ONE_HEAD = 24;
+  function buildOne(recs, small, prog) {
+    var items = [], blobs = [], off = 0, i = 0;
+    var add = function (r, b, sm) { var m = metaOf(r); if (b) { m.off = off; m.len = b.size; m.type = b.type || r.type || 'image/jpeg'; if (sm) { m.small = true; m.size = b.size; } off += b.size; blobs.push(b); if (r.thumb && r.thumb.size) { m.toff = off; m.tlen = r.thumb.size; off += r.thumb.size; blobs.push(r.thumb); } } items.push(m); };   // 縮圖也帶著，對方匯入時不用重做
+    var end = function () {
+      var idx = new Blob([JSON.stringify({ format: FORMAT, version: 3, app: '相約奧捷', exportedAt: new Date().toISOString(), exportedBy: author(), count: items.length, bytes: off, items: items })]);
+      return new Blob([ONE + ('000000000000000' + idx.size).slice(-15) + '\n', idx].concat(blobs), { type: 'application/octet-stream' });
+    };
+    if (!small) { recs.forEach(function (r) { add(r, isPhoto(r) ? r.blob : null); }); return Promise.resolve(end()); }
+    return new Promise(function (res, rej) {
+      (function next() {
+        if (i >= recs.length) { res(end()); return; }
+        var r = recs[i++];
+        (isPhoto(r) ? shrink(r.blob) : Promise.resolve(null)).then(function (b) {
+          add(r, isPhoto(r) ? (b || r.blob) : null, !!b); prog(i, recs.length);
+          if (blobs.length > 24) blobs = [new Blob(blobs)];   // 併成一塊，讓瀏覽器移到磁碟
+          setTimeout(next, 0);
+        }).catch(rej);
+      })();
+    });
+  }
+  // 長邊縮到 2400 px；讀不了或沒有變小就回傳 null（用原圖）
+  function shrink(blob) {
+    return new Promise(function (res) {
+      if (blob.size < 700000) { res(null); return; }
+      var u = URL.createObjectURL(blob), img = new Image(), over = false;
+      var fin = function (b) { if (over) return; over = true; clearTimeout(tm); URL.revokeObjectURL(u); img.onload = img.onerror = null; img.src = ''; res(b && b.size < blob.size * .9 ? b : null); };
+      var tm = setTimeout(function () { fin(null); }, 30000);
+      img.onload = function () {
+        try {
+          var k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+          var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height);
+          c.toBlob(function (b) { c.width = c.height = 0; fin(b); }, 'image/jpeg', 0.84);
+        } catch (e) { fin(null); }
+      };
+      img.onerror = function () { fin(null); };
+      img.src = u;
+    });
+  }
+  // 讀出目錄；不是整本檔就回傳 null
+  function readOne(file) {
+    return file.slice(0, ONE_HEAD).text().then(function (h) {
+      if (h.slice(0, ONE.length) !== ONE) return null;
+      var n = parseInt(h.slice(ONE.length), 10), base = ONE_HEAD + n;
+      if (!(n > 0) || base > file.size) return { broken: true };
+      return file.slice(ONE_HEAD, base).text().then(function (t) { var o; try { o = JSON.parse(t); } catch (e) { return { broken: true }; } o.base = base; o.broken = false; o.cut = file.size < base + (o.bytes || 0); return o; });
+    });
+  }
+  // 打包、匯入時讓螢幕保持亮著，避免鎖定後中斷
+  function keepAwake() { var w = null, off = false; try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (x) { if (off) x.release(); else w = x; }).catch(function () {}); } catch (e) {} return function () { off = true; if (w) w.release().catch(function () {}); }; }
   function buildExport(recs, prog) {
     var parts = [], head = { format: FORMAT, version: 2, app: '相約奧捷', exportedAt: new Date().toISOString(), exportedBy: author(), count: recs.length };
     parts.push(JSON.stringify(head).slice(0, -1) + ',"items":[');
@@ -671,7 +723,7 @@
     var nf = fresh.filter(isPhoto).length, nn = fresh.length - nf;
     var html =
       '<div class="jr-statrow"><div class="jr-statbox"><b>' + ph.length + '</b><span>照片</span></div><div class="jr-statbox"><b>' + (ALL.length - ph.length) + '</b><span>見聞</span></div><div class="jr-statbox"><b>' + mb(total) + '</b><span>原圖大小</span></div></div>' +
-      '<div class="jr-card"><h4>📤 分享給家人朋友</h4><p>把照片和見聞打包成一個 JSON 檔，用 LINE、AirDrop 或 Email 傳出去。檔案裡是原始照片，畫質不會變差。' + (last ? '<br>上次分享：' + niceTime(localStamp(new Date(last))) : '') + '</p>' +
+      '<div class="jr-card"><h4>📤 分享給家人朋友</h4><p>把照片和見聞<b>存成一個檔案</b>，再用 Quick Share、AirDrop 或雲端硬碟傳給對方，不用一包一包傳。' + (last ? '<br>上次分享：' + niceTime(localStamp(new Date(last))) : '') + '</p>' +
       '<div class="jr-label" style="margin-top:0">你的名字 <span class="jr-req">必填</span></div><input class="jr-input" data-k="me" maxlength="12" placeholder="必填" value="' + esc(author()) + '">' +
       '<div class="jr-hint" style="margin-bottom:12px">會標示在你拍的照片和寫的見聞上（旅遊書裡的「誰拍／誰說」）</div>' +
       '<button class="jr-btn gold block" data-x="fresh" type="button"' + (fresh.length ? '' : ' disabled') + '>🆕 只分享新增的（' + nf + ' 張照片、' + nn + ' 則見聞）</button>' +
@@ -681,8 +733,8 @@
       '<div class="jr-chips" style="margin-bottom:10px"><button class="jr-chip on" data-k="capnotes" type="button">也包含見聞</button><button class="jr-chip" data-k="capall" type="button">沒寫說明的照片也列出</button></div>' +
       '<button class="jr-btn block" data-x="captxt" type="button"' + (ALL.length ? '' : ' disabled') + '>⬇ 下載文字檔（.txt）</button>' +
       '<button class="jr-btn block" data-x="capcopy" type="button"' + (ALL.length ? '' : ' disabled') + '>📋 複製全部文字</button></div>' +
-      '<div class="jr-card"><h4>📥 匯入家人朋友的紀錄</h4><p>選擇收到的 JSON 檔（檔名開頭是「奧捷紀錄_」，分成好幾包時可以一次全選）。從 LINE 存的檔案通常在「下載（Download）」；找不到時，在選檔畫面搜尋「奧捷」。已經有的會自動略過，同一個檔案匯入兩次也不會重複；對方修改過的見聞會更新成新版。</p>' +
-      '<button class="jr-btn primary block" data-x="import" type="button">選擇 JSON 檔匯入</button><div data-k="in"></div></div>' +
+      '<div class="jr-card"><h4>📥 匯入家人朋友的紀錄</h4><p>選擇收到的檔案（檔名開頭是「奧捷紀錄_」，有好幾個時可以一次全選）。收到的檔案通常在「下載（Download）」；找不到時，在選檔畫面搜尋「奧捷」。匯入時請讓畫面開著。已經有的會自動略過，同一個檔案匯入兩次也不會重複；對方修改過的見聞會更新成新版。</p>' +
+      '<button class="jr-btn primary block" data-x="import" type="button">選擇檔案匯入</button><div data-k="in"></div></div>' +
       '<div class="jr-hint" data-k="quota" style="text-align:center;margin-top:14px;"></div>';
     var sheet = openSheet('分享與匯入', html);
     var K = function (k) { return sheet.querySelector('[data-k="' + k + '"]'); };
@@ -692,6 +744,39 @@
     // 照片很多時一次打包會讓手機記憶體不足而閃退，所以分成好幾包（每包約 60 MB），一包一包打包、傳送
     var PACK = 60 * 1048576;
     function doExport(recs, label) {
+      var me = K('me').value.trim();
+      if (!me) { K('me').classList.add('jr-invalid'); K('me').focus(); toast('請填寫必填欄位'); return; }
+      lsSet(LS_AUTHOR, me); refresh();
+      var out = K('out'), rs = recs.slice().sort(byTime), ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1);
+      var raw = rs.reduce(function (a, r) { return a + (isPhoto(r) ? (r.blob && r.blob.size) || r.size || 0 : 0); }, 0);
+      var est = rs.reduce(function (a, r) { return a + (isPhoto(r) ? Math.min((r.blob && r.blob.size) || r.size || 0, 1000000) : 0); }, 0);
+      out.innerHTML = '<div class="jr-card jr-ready"><div class="fname">' + esc(label) + '</div>' +
+        '<button class="jr-btn primary block" data-one="raw" type="button">📖 整本存成一個檔・原始畫質（' + mb(raw) + '）</button>' +
+        '<div class="jr-hint" style="margin-bottom:10px">要印照片書選這個。手機要有同樣大小的剩餘空間。</div>' +
+        '<button class="jr-btn block" data-one="small" type="button">🪶 整本存成一個檔・輕量版（最多約 ' + mb(est) + '）</button>' +
+        '<div class="jr-hint">照片縮到 2400 像素，手機上看一樣清楚，適合傳雲端硬碟。製作時請讓畫面開著。</div>' +
+        '<div data-k="howto"></div>' +
+        '<button class="jr-link" data-one="packs" type="button" style="display:block;margin:12px auto 0;background:none;border:0;padding:12px;color:inherit;text-decoration:underline;opacity:.75">還是要分成小包，用 LINE 傳</button></div>';
+      var busyOne = false;
+      $$('[data-one]', out).forEach(function (btn) {
+        var kind = btn.dataset.one, text0 = btn.textContent;
+        btn.onclick = function () {
+          if (busyOne) { toast('還在製作，請稍等'); return; }
+          if (kind === 'packs') { doPacks(recs, label); return; }
+          busyOne = true; var awake = keepAwake(); btn.textContent = '製作中…';
+          buildOne(rs, kind === 'small', function (k, n) { btn.textContent = '製作中… ' + k + ' / ' + n; }).then(function (blob) {
+            awake(); busyOne = false;
+            var d0 = new Date(), w = safe(author()), name = '奧捷紀錄_' + (w ? w + '_' : '') + pad(d0.getMonth() + 1) + pad(d0.getDate()) + '-' + pad(d0.getHours()) + pad(d0.getMinutes()) + (kind === 'small' ? '_輕量版' : '_整本') + '.acj';
+            var go = function () { downloadFiles([new File([blob], name, { type: 'application/octet-stream' })]); lsSet(LS_LAST, new Date().toISOString()); };
+            go(); btn.textContent = '✅ 已開始下載（' + mb(blob.size) + '），再按可重新下載'; btn.onclick = go;
+            K('howto').innerHTML = '<div class="jr-hint" style="margin-top:12px;text-align:left;line-height:1.9"><b>等下載完成後，這樣傳給對方：</b><br>' +
+              (ios ? '1. 打開「檔案」App →「下載項目」<br>2. 長按「' + esc(name) + '」→「分享」<br>3. 選 AirDrop，或存到雲端硬碟再分享' : '1. 打開「我的檔案」→「下載」<br>2. 長按「' + esc(name) + '」→「分享」<br>3. 對方在旁邊：選 <b>Quick Share</b>。不在旁邊：選「雲端硬碟」再分享') +
+              '<br>4. 對方打開這個網站 →「分享／匯入」→ 選這個檔案</div>';
+          }).catch(function () { awake(); busyOne = false; btn.textContent = text0; toast('製作失敗，請再按一次'); });
+        };
+      });
+    }
+    function doPacks(recs, label) {
       var me = K('me').value.trim();
       if (!me) { K('me').classList.add('jr-invalid'); K('me').focus(); toast('請填寫必填欄位'); return; }
       lsSet(LS_AUTHOR, me); refresh();
@@ -765,12 +850,17 @@
     var err = function (m) { box.innerHTML = '<div class="jr-hint" style="color:var(--red);margin-top:12px;">' + esc(m) + '</div>'; };
     if (/^(image|video|audio)\//.test(file.type || '') || /\.(pdf|zip|apk)$/i.test(file.name || '')) { err('「' + file.name + '」不是紀錄檔。請選檔名開頭是「奧捷紀錄_」的檔案。'); return Promise.resolve(); }
     box.innerHTML = '<div class="jr-hint" style="margin-top:12px;">讀取檔案中…</div><div class="jr-progress"><i></i></div>';
-    return reload().then(function () { return file.text(); }).then(function (txt) {
-      var obj = null; try { obj = JSON.parse(txt); } catch (e) {}
-      txt = null;
+    var awake = keepAwake();
+    return reload().then(function () { return readOne(file); }).then(function (one) {
+      if (one) return one;
+      if (file.size > 400 * 1048576) return null;   // 舊的 JSON 小包不會這麼大
+      return file.text().then(function (txt) { try { return JSON.parse(txt); } catch (e) { return null; } });
+    }).then(function (obj) {
+      if (obj && obj.broken) return err('「' + file.name + '」不完整，可能傳到一半中斷了。請對方再傳一次。');
+      var isOne = !!(obj && obj.base), lost = 0;
       var list = obj && obj.format === FORMAT ? (obj.items || obj.photos) : null;
       if (!Array.isArray(list)) return err('這不是「相約奧捷」的紀錄檔，請確認選對檔案。');
-      var byId = {}, fps = {}; ALL.forEach(function (r) { byId[r.id] = r; if (r.fp) fps[r.fp] = 1; });
+      var byId = {}, fps = {}; ALL.forEach(function (r) { byId[r.id] = r; if (r.fp) fps[r.fp] = r; });
       var now = new Date().toISOString(), skip = 0, todo = [];
       list.forEach(function (p) {
         if (!p || !p.id) { skip++; return; }
@@ -779,12 +869,18 @@
           if (mine && (mine.editedAt || mine.addedAt || '') >= (p.editedAt || p.addedAt || '')) { skip++; return; }
           todo.push(p);
         } else {
-          if (mine || (p.fp && fps[p.fp]) || typeof p.data !== 'string') { skip++; return; }
+          // 先前匯入的是輕量版，這次收到原圖 → 換成原圖，自己改過的說明保留
+          var had = mine || (p.fp && fps[p.fp]) || null;
+          if (had && !(had.small && !p.small)) { skip++; return; }
+          if (isOne ? !(p.len > 0) : typeof p.data !== 'string') { skip++; return; }
+          if (isOne && obj.base + p.off + p.len > file.size) { lost++; return; }
+          p.had = had;
           todo.push(p);
         }
       });
+      if (!todo.length && lost) return err('檔案不完整，可能傳到一半中斷了。請對方再傳一次。');
       if (!todo.length) { box.innerHTML = '<div class="jr-hint" style="margin-top:12px;">✅ 檔案裡的 ' + list.length + ' 筆紀錄都已經在這裡了。</div>'; return; }
-      var i = 0, batch = [], nPh = 0, nNo = 0, authors = {};
+      var i = 0, batch = [], nPh = 0, nNo = 0, nUp = 0, authors = {};
       var dayOf = function (p) { return dayById(+p.day) ? +p.day : (DATE2DAY[String(p.takenAt || '').slice(0, 10)] || DAYS[0].id); };
       var step = function () {
         if (i >= todo.length) return Promise.resolve();
@@ -792,28 +888,31 @@
         if (p.author) authors[p.author] = 1;
         var bar = $('.jr-progress i', box); if (bar) bar.style.width = (i / todo.length * 100) + '%';
         var hint = $('.jr-hint', box); if (hint) hint.textContent = '匯入中… ' + i + ' / ' + todo.length;
-        var after = function () { return (batch.length >= 8 ? (function () { var b = batch; batch = []; return dbPut(b); })() : Promise.resolve()).then(step); };
+        var after = function () { return (batch.length >= 6 ? (function () { var b = batch; batch = []; return dbPut(b); })() : Promise.resolve()).then(step); };
         if (p.kind === 'note') {
           batch.push(Object.assign(base, { kind: 'note', text: String(p.text || ''), star: !!p.star, editedAt: p.editedAt || '' })); nNo++;
           return after();
         }
-        var blob; try { blob = dataURLToBlob(p.data); } catch (e) { skip++; return step(); }
-        p.data = null;
-        return makeThumb(blob).then(function (th) {
-          batch.push(Object.assign(base, { kind: 'photo', fp: String(p.fp || ''), note: String(p.note || ''), name: String(p.name || ''), type: blob.type, size: blob.size, blob: blob, thumb: th, people: p.people && typeof p.people === 'object' ? Object.assign({ n: +p.people.n || 0, max: +p.people.max || 0, sum: +p.people.sum || 0 }, p.people.g != null ? { g: +p.people.g || 0 } : {}) : undefined, peopleSet: /^[psgo]$/.test(p.peopleSet || '') ? p.peopleSet : undefined, exif: !!p.exif, dayPicked: !!p.dayPicked })); nPh++;
+        var get;
+        if (isOne) get = file.slice(obj.base + p.off, obj.base + p.off + p.len).arrayBuffer().then(function (b) { return new Blob([b], { type: /^image\//.test(p.type || '') ? p.type : 'image/jpeg' }); });
+        else { try { get = Promise.resolve(dataURLToBlob(p.data)); } catch (e) { skip++; return step(); } p.data = null; }
+        var blob = null;
+        return get.then(function (b) { blob = b; if (isOne && p.tlen > 0 && obj.base + p.toff + p.tlen <= file.size) return file.slice(obj.base + p.toff, obj.base + p.toff + p.tlen).arrayBuffer().then(function (t) { return new Blob([t], { type: 'image/jpeg' }); }); return makeThumb(b); }).then(function (th) {
+          if (p.had) { batch.push(Object.assign({}, p.had, { blob: blob, size: blob.size, type: blob.type, thumb: th || p.had.thumb, small: false })); nUp++; return after(); }
+          batch.push(Object.assign(base, { kind: 'photo', fp: String(p.fp || ''), note: String(p.note || ''), name: String(p.name || ''), type: blob.type, size: blob.size, blob: blob, thumb: th, people: p.people && typeof p.people === 'object' ? Object.assign({ n: +p.people.n || 0, max: +p.people.max || 0, sum: +p.people.sum || 0 }, p.people.g != null ? { g: +p.people.g || 0 } : {}) : undefined, peopleSet: /^[psgo]$/.test(p.peopleSet || '') ? p.peopleSet : undefined, exif: !!p.exif, dayPicked: !!p.dayPicked, small: !!p.small })); nPh++;
           return after();
         });
       };
       return step().then(function () { return batch.length ? dbPut(batch) : null; }).then(reload).then(function () {
         refresh();
         var names = Object.keys(authors).join('、');
-        box.innerHTML = '<div class="jr-card jr-ready"><div class="fname">✅ 匯入 ' + nPh + ' 張照片、' + nNo + ' 則見聞' + (skip ? '（略過 ' + skip + ' 筆重複）' : '') + '</div>' + (names ? '<p style="margin:0">記錄者：' + esc(names) + '</p>' : '') + '</div>';
+        box.innerHTML = '<div class="jr-card jr-ready"><div class="fname">✅ 匯入 ' + nPh + ' 張照片、' + nNo + ' 則見聞' + (nUp ? '，' + nUp + ' 張換成原圖' : '') + (skip ? '（略過 ' + skip + ' 筆重複）' : '') + '</div>' + (lost ? '<p style="margin:0 0 6px;color:var(--red)">檔案不完整，少了 ' + lost + ' 張。請對方再傳一次，匯入時會自動補齊。</p>' : '') + (names ? '<p style="margin:0">記錄者：' + esc(names) + '</p>' : '') + '</div>';
         toast('匯入完成');
       }).catch(function (e) {
         reload().then(refresh);
         err(e && e.name === 'QuotaExceededError' ? '空間不足，只匯入了一部分。' : '匯入中斷，可以再匯入一次補齊（不會重複）。');
       });
-    }).catch(function () { err('檔案太大或無法讀取。'); });
+    }).catch(function () { err('檔案太大或無法讀取。'); }).then(function () { awake(); });
   }
 
   /* ---------------- 旅遊書（排版引擎在 book.js） ---------------- */
