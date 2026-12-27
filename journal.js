@@ -560,11 +560,11 @@
       var pk = peopleKind(r);
       $('.pp', lb).textContent = (r.peopleSet && r.peopleSet !== 'p' ? '' : '自動：') + (pk === 'g' ? '👨‍👩‍👧 合照' : pk === 'p' ? '🧍 獨照' : pk === 's' ? '🏞 風景照' : '❔ 未辨識');
     }
-    // 旅遊書裡合照會放大，獨照、風景照放小；可以手動切換：合照 → 獨照 → 風景照
+    // 旅遊書裡有主角的照片（合照、獨照）會放大，風景照縮小排在旁邊；可以手動切換：合照 → 獨照 → 風景照
     $('.pp', lb).onclick = function () {
       var r = list[idx], cur2 = peopleKind(r), nextSet = cur2 === 'g' ? 'o' : cur2 === 'p' ? 's' : 'g';
       var nr = Object.assign({}, r, { peopleSet: nextSet, localAddedAt: new Date().toISOString() });
-      dbPut([nr]).then(reload).then(function () { list[idx] = nr; show(); refresh(); toast(nextSet === 'g' ? '設為合照：旅遊書裡會放大' : nextSet === 'o' ? '設為獨照：旅遊書裡放小一點' : '設為風景照：旅遊書裡放小一點'); }).catch(function () { toast('儲存失敗，請再試一次'); });
+      dbPut([nr]).then(reload).then(function () { list[idx] = nr; show(); refresh(); toast(nextSet === 'g' ? '設為合照：旅遊書裡會放大' : nextSet === 'o' ? '設為獨照：旅遊書裡會放大' : '設為風景照：旅遊書裡放小一點'); }).catch(function () { toast('儲存失敗，請再試一次'); });
     };
     function go(k) { var n = idx + k; if (n < 0 || n >= list.length) return; idx = n; show(); }
     function close() { lb.classList.remove('show'); document.removeEventListener('keydown', key); setTimeout(function () { if (cur) URL.revokeObjectURL(cur); lb.remove(); unlock(); }, 200); }
@@ -834,47 +834,114 @@
     var ps = r.peopleSet;
     if (ps === 'g' || ps === 's') return ps;
     if (ps === 'o') return 'p';
-    var a = autoKind(r.people);
+    var v = VIS[r.id], a = v ? (v.f >= 2 ? 'g' : v.f ? 'p' : 's') : autoKind(r.people);
     if (ps === 'p') return a === 'p' ? 'p' : 'g';   // 舊版手動設的「人物照」
     return a;
   }
-  var MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-  var MODEL = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite';
+  /* 主角與同景辨識：三個小模型都在手機上跑，照片不會上傳。
+     「主角」＝夠大的人形裡找得到臉（背景路人、背影、海報、食物不算）；
+     「同景」＝畫面特徵很像、又在十分鐘內接連拍的照片。結果另存一份，不改寫照片紀錄。 */
+  var VIS = {}, VISV = 2, visDB = null;
+  function vdb() { if (!visDB) visDB = new Promise(function (res, rej) { var q = indexedDB.open('acj-vision', 1); q.onupgradeneeded = function () { q.result.createObjectStore('s', { keyPath: 'id' }); }; q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); }; }); return visDB; }
+  function visPut(list) { return vdb().then(function (d) { return new Promise(function (res) { var t = d.transaction('s', 'readwrite'); list.forEach(function (x) { t.objectStore('s').put(x); }); t.oncomplete = res; t.onerror = t.onabort = res; }); }).catch(function () {}); }
+  var visReady = vdb().then(function (d) { return new Promise(function (res) { var q = d.transaction('s').objectStore('s').getAll(); q.onsuccess = function () { q.result.forEach(function (x) { if (x.v === VISV) VIS[x.id] = x; }); res(); }; q.onerror = function () { res(); }; }); }).catch(function () {});
+  var MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14', GM = 'https://storage.googleapis.com/mediapipe-models/';
   var detP = null;
   function detector() {
     if (!detP) detP = import(MP + '/vision_bundle.mjs').then(function (m) {
       return m.FilesetResolver.forVisionTasks(MP + '/wasm').then(function (fs) {
-        return m.ObjectDetector.createFromOptions(fs, { baseOptions: { modelAssetPath: MODEL }, runningMode: 'IMAGE', scoreThreshold: 0.35, maxResults: 12, categoryAllowlist: ['person'] });
+        var opt = function (path, x) { return Object.assign({ baseOptions: { modelAssetPath: GM + path }, runningMode: 'IMAGE' }, x); };
+        return Promise.all([
+          m.ObjectDetector.createFromOptions(fs, opt('object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite', { scoreThreshold: 0.35, maxResults: 12, categoryAllowlist: ['person'] })),
+          m.FaceDetector.createFromOptions(fs, opt('face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite', { minDetectionConfidence: 0.4 })),
+          m.ImageEmbedder.createFromOptions(fs, opt('image_embedder/mobilenet_v3_small/float32/1/mobilenet_v3_small.tflite', { l2Normalize: true }))
+        ]);
       });
-    }).catch(function (e) { detP = null; throw e; });
+    }).then(function (a) { return { body: a[0], face: a[1], emb: a[2] }; }).catch(function (e) { detP = null; throw e; });
     return detP;
   }
+  function analyse(V, bm) {   // 一張照片 → { f 主角人數, a 最大人物的面積, sh 清晰度, e 畫面特徵 }
+    var W = bm.width, H = bm.height, k = Math.min(1, 480 / Math.max(W, H)), cv = document.createElement('canvas'), w = cv.width = Math.round(W * k), h = cv.height = Math.round(H * k);
+    var c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(bm, 0, 0, w, h);
+    var box = function (d) { var b = d.boundingBox; return { x: b.originX / w, y: b.originY / h, w: b.width / w, h: b.height / h }; };
+    var P = V.body.detect(cv).detections.map(box), F = V.face.detect(cv).detections.map(box);
+    P.forEach(function (p) {   // 全身照的臉很小：把上半身放大再找一次
+      if (p.w * p.h <= 0.02) return;
+      var s = Math.min(p.w * W * 1.3, p.h * H * 0.6), x = (p.x + p.w / 2) * W - s / 2, y = p.y * H - s * 0.12, q = document.createElement('canvas'); q.width = q.height = 192;
+      q.getContext('2d').drawImage(bm, x, y, s, s, 0, 0, 192, 192);
+      V.face.detect(q).detections.forEach(function (d) { var b = d.boundingBox, z = s / 192; F.push({ x: (x + b.originX * z) / W, y: (y + b.originY * z) / H, w: b.width * z / W, h: b.height * z / H }); });
+    });
+    // 臉的中央要有膚色：排除雕像、車身圖案
+    var skin = function (f) {
+      var x = Math.max(0, Math.round((f.x + f.w * 0.25) * w)), y = Math.max(0, Math.round((f.y + f.h * 0.35) * h)), sw = Math.max(1, Math.min(w - x, Math.round(f.w * 0.5 * w))), sh2 = Math.max(1, Math.min(h - y, Math.round(f.h * 0.45 * h))); if (x >= w || y >= h) return false;
+      var d = c.getImageData(x, y, sw, sh2).data, n = 0; for (var j = 0; j < d.length; j += 4) { var Y = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2], cr = 0.713 * (d[j] - Y) + 128, cb = 0.564 * (d[j + 2] - Y) + 128; if (cr > 134 && cr < 178 && cb > 85 && cb < 130) n++; }
+      return n / (d.length / 4) >= 0.3;
+    };
+    F = F.filter(skin);
+    var faces = [], a = 0;
+    P.forEach(function (p) {
+      var ar = p.w * p.h; if (ar < 0.03) return;
+      F.forEach(function (f) {
+        var cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+        if (cx < p.x || cx > p.x + p.w || cy < p.y || cy > p.y + p.h * 0.55 || f.h < 0.07 * p.h || f.w > p.w * 1.05 || f.h > p.h) return;
+        a = Math.max(a, ar); if (ar < 0.06) return;
+        if (!faces.some(function (g) { return Math.abs(g.cx - cx) < Math.max(g.w, f.w) * 0.6 && Math.abs(g.cy - cy) < Math.max(g.h, f.h) * 0.6; })) faces.push({ cx: cx, cy: cy, w: f.w, h: f.h });
+      });
+    });
+    var top = faces.reduce(function (m, f) { return Math.max(m, f.h); }, 0);
+    var px = c.getImageData(0, 0, w, h).data, n = 0, s1 = 0, s2 = 0, g = function (i) { return px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11; };
+    for (var y2 = 2; y2 < h - 2; y2 += 2) for (var x2 = 2; x2 < w - 2; x2 += 2) { var o = (y2 * w + x2) * 4, l = 4 * g(o) - g(o - 4) - g(o + 4) - g(o - w * 4) - g(o + w * 4); n++; s1 += l; s2 += l * l; }
+    var e = V.emb.embed(cv).embeddings[0].floatEmbedding, mx = 1e-9, i; for (i = 0; i < e.length; i++) mx = Math.max(mx, Math.abs(e[i]));
+    var q8 = new Int8Array(e.length); for (i = 0; i < e.length; i++) q8[i] = Math.round(e[i] / mx * 127);
+    return { v: VISV, f: faces.filter(function (f) { return f.h >= top * 0.4; }).length, a: Math.round(a * 1000) / 1000, sh: Math.round(n ? s2 / n - (s1 / n) * (s1 / n) : 0), e: q8 };
+  }
   function detectPeople(recs, onProg) {
-    var todo = recs.filter(function (r) { return isPhoto(r) && !/^[gos]$/.test(r.peopleSet || '') && (!r.people || r.people.g == null); });
-    if (!todo.length) return Promise.resolve(0);
-    return detector().then(function (det) {
-      var i = 0, done = [];
-      return new Promise(function (res) {
-        (function next() {
-          if (i >= todo.length) { dbPut(done).then(reload).then(function () { res(done.length); }, function () { res(done.length); }); return; }
-          var r = todo[i++];
-          createImageBitmap(r.thumb || r.blob).then(function (bm) {
-            var cv = document.createElement('canvas'), k = Math.min(1, 480 / Math.max(bm.width, bm.height));
-            cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k);
-            cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height); if (bm.close) bm.close();
-            var out = det.detect(cv), area = cv.width * cv.height, n = 0, mx = 0, sum = 0, fs = [];
-            (out.detections || []).forEach(function (d) { var b = d.boundingBox; if (!b) return; var f = (b.width * b.height) / area; n++; sum += f; fs.push(f); if (f > mx) mx = f; });
-            // 合照：主要人物（不是背景路人）有兩個以上
-            var g = fs.filter(function (f) { return f >= Math.max(0.012, mx * 0.35); }).length;
-            done.push(Object.assign({}, r, { people: { n: n, max: Math.round(mx * 1000) / 1000, sum: Math.round(Math.min(1, sum) * 1000) / 1000, g: g } }));
-          }).catch(function () {}).then(function () { if (onProg) onProg(i, todo.length); setTimeout(next, 0); });
-        })();
+    return visReady.then(function () {
+      var todo = recs.filter(function (r) { return isPhoto(r) && !VIS[r.id]; });
+      if (!todo.length) return 0;
+      return detector().then(function (V) {
+        var i = 0, done = [], cnt = 0;
+        return new Promise(function (res) {
+          (function next() {
+            if (i >= todo.length) { visPut(done).then(function () { res(cnt); }); return; }
+            var r = todo[i++];
+            createImageBitmap(r.thumb || r.blob).then(function (bm) {
+              var x = analyse(V, bm); x.id = r.id; VIS[r.id] = x; done.push(x); cnt++; if (bm.close) bm.close();
+            }).catch(function () {}).then(function () {
+              if (onProg) onProg(i, todo.length);
+              if (done.length >= 25) { visPut(done); done = []; }   // 邊做邊存，中途離開下次接著做
+              setTimeout(next, 0);
+            });
+          })();
+        });
       });
     });
   }
+  // 同一個景的重複照片：有主角的全部留下，風景照拿掉；整組都是風景就留最好的一張。回傳 { 不放的 id: 留下的 id }
+  function sceneDups(recs) {
+    var L = recs.filter(function (r) { return isPhoto(r) && VIS[r.id] && r.takenAt; }).sort(byTime), G = [], out = {};
+    var tm = function (r) { return Date.parse(String(r.takenAt).slice(0, 19)) || 0; }, main = function (r) { var k = peopleKind(r); return k === 'g' || k === 'p'; };
+    var sim = function (a, b) { var x = VIS[a.id].e, y = VIS[b.id].e, d = 0, p = 0, q = 0; for (var i = 0; i < x.length; i++) { d += x[i] * y[i]; p += x[i] * x[i]; q += y[i] * y[i]; } return d / Math.sqrt(p * q || 1); };
+    L.forEach(function (r) {
+      var best = null, bs = 0, m = main(r), t = tm(r);
+      G.slice(-6).forEach(function (g) {
+        var z = g[g.length - 1]; if (t - tm(z) > 600000 || effDay(z) !== effDay(r)) return;
+        g.forEach(function (q) { var s = sim(r, q) - (main(q) !== m ? 0.6 : 0.72); if (s >= 0 && (!best || s > bs)) { best = g; bs = s; } });
+      });
+      if (best) best.push(r); else G.push([r]);
+    });
+    G.forEach(function (g) {
+      if (g.length < 2) return;
+      var ms = g.filter(main), keep = ms[0];
+      if (!keep) keep = g.slice().sort(function (a, b) { var x = VIS[a.id], y = VIS[b.id]; return ((b.note ? 1 : 0) - (a.note ? 1 : 0)) || (y.a - x.a) || (y.sh - x.sh); })[0];
+      g.forEach(function (r) { if (r !== keep && !main(r) && !r.note && !VIS[r.id].keep) out[r.id] = keep.id; });   // 寫了說明、或你指定要放的不拿掉
+    });
+    return out;
+  }
+  function keepInBook(id, on) { if (VIS[id]) { VIS[id].keep = on ? 1 : 0; visPut([VIS[id]]); } }
 
   window.JournalAPI = {
-    peopleKind: peopleKind, detectPeople: detectPeople, effDay: effDay,
+    peopleKind: peopleKind, detectPeople: detectPeople, sceneDups: sceneDups, keepInBook: keepInBook, effDay: effDay,
     items: function () { return ALL; }, groupsFor: groupsFor, placesOf: placesOf, placeTitle: placeTitle,
     isPhoto: isPhoto, isNote: isNote, who: who, byTime: byTime, dayById: dayById, dayDate: dayDate, tripRange: tripRange,
     authorsAll: authorsAll, thumbURL: tURL, saveFiles: saveFiles, toast: toast, openSheet: openSheet, unlock: unlock,

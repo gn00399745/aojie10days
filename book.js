@@ -855,9 +855,9 @@
     if (capNo[r.id]) badge(p, capNo[r.id], t.x + 2.6, t.y + 2.6);
   }
 
-  // 合照放大；獨照和風景照一樣放小一點
+  // 有主角的照片（合照、獨照）放大；風景照縮小，排在旁邊
   function pkind(r) { return window.JournalAPI.peopleKind ? window.JournalAPI.peopleKind(r) : ''; }
-  function isPeople(r) { return pkind(r) === 'g'; }
+  function isPeople(r) { var k = pkind(r); return k === 'g' || k === 'p'; }
   function pRank(r) { var k = pkind(r); return k === 'g' ? 2 : k === 'p' ? 1 : 0; }
   // 有人物的照片給大格、風景照給小格：試遍各種分行方式與順序，挑「人物照面積最大、風景照較小、裁切最少」的排法
   function justifyW(recs, X, Y, Wd, Hd, g) {
@@ -910,20 +910,33 @@
     });
   }
   // 一組照片在全寬時，各種高度下最好看的拼法
+  var MENU = {};   // 相同比例的組合只算一次（手機照片多半是 3:4、4:3）
   function mosaicMenu(recs) {
-    var n = recs.length, ars = recs.map(function (r) { return dims[r.id] || 1.33; }), pe = recs.map(isPeople), best = {};
-    (n === 1 ? [0] : shapes(n, 0).concat(shapes(n, 1))).forEach(function (sh) {
-      var t = affine(sh, ars, { i: 0 }), h = t.a * MW + t.b; if (!(h > 12 && h < 230)) return;
-      var ts = []; placeTree(t, 0, 0, MW, ts);
-      var q = 0, mx = 0, mn = 1e9, pa = 0, pn = 0, sa = 0, sn = 0, mn2 = 1e9;
-      for (var i = 0; i < n; i++) {
-        var m = Math.min(ts[i].w, ts[i].h), ar = ts[i].w * ts[i].h; if (!(m > 8)) return; mn2 = Math.min(mn2, m);
-        if (m < 25) q += (25 - m) * (25 - m) * 0.006;
-        mx = Math.max(mx, ar); mn = Math.min(mn, ar); if (pe[i]) { pa += ar; pn++; } else { sa += ar; sn++; }
-      }
-      if (n > 1) q += Math.max(0, Math.log(mx / mn) - 0.9) * 0.35;
-      if (pn && sn) { var ra = (pa / pn) / (sa / sn); if (ra < 1.25) q += (1.25 - ra) * 0.6; }
-      var bk = Math.round(h / 1.5); if (!best[bk] || q < best[bk].q) best[bk] = { h: h, q: q, t: t, f: 1, m: mn2 };
+    var key = recs.map(function (r) { return Math.round((dims[r.id] || 1.33) * 1000) + (isPeople(r) ? 'P' : 's'); }).join(' ');
+    return MENU[key] || (MENU[key] = mosaicMenu1(recs));
+  }
+  function mosaicMenu1(recs) {
+    var n = recs.length, ars0 = recs.map(function (r) { return dims[r.id] || 1.33; }), pe0 = recs.map(isPeople), best = {}, ars = ars0, idx = recs.map(function (r, i) { return i; });
+    // 有主角、有風景混在一起時，也試試把風景照集中排在旁邊
+    var A1 = idx.filter(function (i) { return pe0[i]; }), B1 = idx.filter(function (i) { return !pe0[i]; }), orders = [idx], sh0 = n === 1 ? [0] : shapes(n, 0).concat(shapes(n, 1)), seen = {};
+    seen[idx.join()] = 1;
+    if (A1.length && B1.length) [A1.concat(B1), B1.concat(A1)].forEach(function (o) { if (!seen[o.join()]) { seen[o.join()] = 1; orders.push(o); } });
+    orders.forEach(function (od) {
+      var ar1 = od.map(function (i) { return ars0[i]; }), pe = od.map(function (i) { return pe0[i]; });
+      sh0.forEach(function (sh) {
+        var t = affine(sh, ar1, { i: 0 }), h = t.a * MW + t.b; if (!(h > 12 && h < 150)) return;   // 比一頁還高很多的不用細算
+        var ts = []; placeTree(t, 0, 0, MW, ts);
+        var q = 0, pa = 0, pn = 0, sa = 0, sn = 0, mn2 = 1e9, px = 0, pm = 1e9, sx = 0, sm = 1e9;
+        for (var i = 0; i < n; i++) {
+          var m = Math.min(ts[i].w, ts[i].h), ar = ts[i].w * ts[i].h, need = pe[i] ? 30 : pn || A1.length ? 17 : 24; if (!(m > 8)) return; mn2 = Math.min(mn2, m);
+          if (m < need) q += (need - m) * (need - m) * 0.006;
+          if (pe[i]) { pa += ar; pn++; px = Math.max(px, ar); pm = Math.min(pm, ar); } else { sa += ar; sn++; sx = Math.max(sx, ar); sm = Math.min(sm, ar); }
+        }
+        if (pn > 1) q += Math.max(0, Math.log(px / pm) - 0.7) * 0.35;
+        if (sn > 1) q += Math.max(0, Math.log(sx / sm) - 0.9) * 0.3;
+        if (pn && sn) { var ra = (pa / pn) / (sa / sn), rm = pm / sx; if (ra < 2.2) q += (2.2 - ra) * 0.55; if (rm < 1.15) q += (1.15 - rm) * 0.5; }   // 主角平均要大兩倍以上，最小的主角照也要比最大的風景照大
+        var bk = Math.round(h / 1.5); if (!best[bk] || q < best[bk].q) best[bk] = { h: h, q: q, t: t, f: 1, m: mn2, o: od };
+      });
     });
     // 單張照片可以自己縮窄置中，不必拖著同頁其他照片一起變小
     if (n === 1) { var t1 = affine(0, ars, { i: 0 }); [0.86, 0.72, 0.6, 0.5, 0.42].forEach(function (f) { var h = t1.a * MW * f, m = Math.min(MW * f, h); if (h > 20 && m > 20) best['f' + f] = { h: h, q: (1 - f) * 0.35 + (m < 25 ? (25 - m) * (25 - m) * 0.006 : 0), t: { a: t1.a * f, b: 0, k: null, d: 0, r: t1.a }, f: f, m: m }; }); }
@@ -962,7 +975,8 @@
     function tryPage(i, j, top, extraRecs, cont) {
       var bs = blocksOf(i, j); if (cont) { if (!bs[0].n) return null; bs[0].s = false; } if (bs.length > 3) return null;
       var fixed = 0, recs = (extraRecs || []).slice();
-      bs.forEach(function (b, k) { if (b.n > maxN) fixed = 1e9; fixed += (b.s ? gs[b.g].th : 0) + (k ? 4.5 : 0); for (var q = b.i; q < b.j; q++) if (U[q].r) recs.push(U[q].r); });
+      if (bs.some(function (b) { return b.n > maxN; })) return null;
+      bs.forEach(function (b, k) { fixed += (b.s ? gs[b.g].th : 0) + (k ? 4.5 : 0); for (var q = b.i; q < b.j; q++) if (U[q].r) recs.push(U[q].r); });
       var Hm = BOT - capBlockH(recs, MW) - top - fixed, ph = bs.filter(function (b) { return b.n; });
       if (!ph.length) return Hm < 0 ? null : { c: pageC + Hm / (BOT - 14) * 5, bs: bs, fit: null, Hm: Hm };
       if (Hm < 22 * ph.length) return null;
@@ -1028,8 +1042,8 @@
           g.cards.forEach(function (c) { var h = noteGeom(c.r, MW, c.lines); items.push({ k: 'note', it: c, x: MX, y: y, w: MW, h: h }); y += h + 2.6; });
         } else if (!k) cont = g.pl.label;
         if (b.n) {
-          var ts = [], w = pg.fit.w, t = pg.fit.pick[m++].t; var bw = w * pg.fit.pick[m - 1].f; placeTree(t, MX + (MW - bw) / 2, y, bw, ts);
-          ts.forEach(function (q, z) { items.push({ k: 'photo', it: { r: U[b.i + z].r }, x: q.x, y: q.y, w: q.w, h: q.h }); });
+          var ts = [], w = pg.fit.w, od = pg.fit.pick[m].o, t = pg.fit.pick[m++].t; var bw = w * pg.fit.pick[m - 1].f; placeTree(t, MX + (MW - bw) / 2, y, bw, ts);
+          ts.forEach(function (q, z) { items.push({ k: 'photo', it: { r: U[b.i + (od ? od[z] : z)].r }, x: q.x, y: q.y, w: q.w, h: q.h }); });
           y += t.a * w + t.b;
         }
       });
@@ -1048,7 +1062,7 @@
   function stopsLine(day) { return day.stops.map(function (s) { return s.name.replace(/（.*?）/g, ''); }).join('→'); }
   function build(o) {
     var A = window.JournalAPI, size = SIZES[o.size];
-    var items = A.items().filter(function (r) { return o.authors.indexOf(A.who(r)) >= 0; });
+    var items = A.items().filter(function (r) { return o.authors.indexOf(A.who(r)) >= 0 && !(o.skip && o.skip[r.id]); });
     var photos = items.filter(A.isPhoto).sort(A.byTime);
     var maxP = o.maxPages || 0;   // 不限頁數：照片維持大張；要控制頁數時才傳 maxPages
     return preloadDims(photos.concat([o.coverBlob ? { id: '__cover', blob: o.coverBlob } : null, o.backBlob ? { id: '__back', blob: o.backBlob } : null, o.insideBlob ? { id: '__inside', blob: o.insideBlob } : null].filter(Boolean))).then(function () {
@@ -1069,7 +1083,7 @@
       var pick = function (pred) { var r = photos.filter(function (x) { return !used[x.id] && (!pred || pred(x)); })[0] || null; if (r) used[r.id] = 1; return r; };
       var land = function (r) { return (dims[r.id] || 1.3) >= 1.15; }, tall = function (r) { return (dims[r.id] || 1) < 0.95; };
       var L = [{ t: 'cover', photo: cover }];
-      L.push({ t: 'inside', photo: o.insideBlob ? { id: '__inside', blob: o.insideBlob } : (size.land ? (pick(land) || pick()) : (pick(tall) || pick())) });
+      L.push({ t: 'inside', photo: o.insideBlob ? { id: '__inside', blob: o.insideBlob } : (size.land ? (pick(function (r) { return isPeople(r) && land(r); }) || pick(land) || pick()) : (pick(function (r) { return isPeople(r) && tall(r); }) || pick(tall) || pick())) });
       var toc = { t: 'toc', photos: [] }; L.push(toc);
       var lastCity = null, homeBack = false;
       DAYS.forEach(function (day) {
@@ -1098,7 +1112,7 @@
         var free = dayPhotos.filter(function (r) { return !used[r.id] && (recCity[r.id] || c0) === c0; });
         if (!free.length) free = dayPhotos.filter(function (r) { return !used[r.id]; });
         var heroOk = function (r) { return size.land ? (dims[r.id] || 1) < 1.6 : land(r); };
-        var hero = free.filter(function (r) { return isPeople(r) && heroOk(r); })[0] || free.filter(function (r) { return pRank(r) && heroOk(r); })[0] || free.filter(function (r) { return size.land ? true : land(r); })[0] || free[0] || null;
+        var hero = free.filter(function (r) { return isPeople(r) && heroOk(r); })[0] || free.filter(isPeople)[0] || free.filter(function (r) { return size.land ? true : land(r); })[0] || free[0] || null;
         if (hero) used[hero.id] = 1;
         var mealNames = []; DAYS.forEach(function (dd) { dd.meals.forEach(function (m) { mealNames.push(m.name); }); });
         var mealPh = dayPhotos.filter(function (r) { return !used[r.id] && mealNames.indexOf(r.place) >= 0; });
@@ -1216,8 +1230,9 @@
           });
         });
       });
-      toc.photos = [pick(), pick(), pick()].filter(Boolean);
-      if (toc.photos.length < 3) toc.photos = photos.slice(0, 3);
+      // 目錄照片：從有主角的照片裡，旅程前中後各挑一張
+      var tp = photos.filter(isPeople); if (tp.length < 3) tp = photos;
+      toc.photos = tp.length < 4 ? tp.slice(0, 3) : [0.2, 0.5, 0.85].map(function (k) { return tp[Math.floor(k * tp.length)]; });
       var end = { t: 'end', photo: back, photos: [] };
       var interior = L.length - 1 + 1;
       var target = o.pad ? Math.max(size.tt ? 40 : 8, Math.ceil(interior / 8) * 8) : interior, mi = 0;
@@ -1620,7 +1635,7 @@
     var esc = A.esc, hasMine = all.some(function (r) { return r.mine; });
     if (hasMine && !A.lsGet('acj-author', '')) { askName(); return; }
     var names = A.authorsAll();
-    var st = { size: SIZES[A.lsGet(LS_SIZE, 'm')] ? A.lsGet(LS_SIZE, 'm') : 'm', pad: true, cover: null, authors: names.slice() };
+    var st = { size: SIZES[A.lsGet(LS_SIZE, 'm')] ? A.lsGet(LS_SIZE, 'm') : 'm', pad: true, dedupe: A.lsGet('acj-book-dedupe', '1') !== '0', cover: null, authors: names.slice() };
     var html =
       '<div class="jr-label" style="margin-top:4px">書名</div><input class="jr-input" data-k="title" maxlength="24" value="' + esc(bookTitle()) + '">' +
       '<div class="jr-label">副標題</div><input class="jr-input" data-k="sub" maxlength="30" value="' + esc(A.lsGet(LS_SUB, '維也納・布拉格的聖誕旅行')) + '">' +
@@ -1629,6 +1644,8 @@
       '<div class="jr-label">封面、第一頁、封底圖片</div><div class="bk-up"><div data-k="upc"></div><div data-k="upi"></div><div data-k="upb"></div></div>' +
       '<div class="jr-hint">自己選圖片（可以不選：封面、封底會用設計好的圖案，第一頁會從相簿挑一張）。</div>' +
       '<div class="jr-label">印刷尺寸</div><div class="jr-chips" data-k="size"></div><div class="jr-hint" data-k="sizehint"></div>' +
+      '<div class="jr-label">重複的風景</div><div class="jr-chips"><button class="jr-chip' + (st.dedupe ? ' on' : '') + '" data-k="dedupe" type="button">同一個景只留最好的</button></div>' +
+      '<div class="jr-hint">同一個景拍了好幾張時，有主角的都留下，其他風景照不放進書。只影響這本書，相簿裡的照片不會刪除。</div>' +
       '<div class="jr-label">頁數</div><div class="jr-chips"><button class="jr-chip on" data-k="pad" type="button">補齊為 8 的倍數</button></div>' +
       '<div class="jr-hint">不夠的頁數會補上「旅途筆記」和「貼票根」頁，印好後可以親手寫、貼。</div>' +
       '<div class="jr-actions"><button class="jr-btn gold" data-k="go" type="button">✨ 生成旅遊書</button></div>';
@@ -1659,13 +1676,14 @@
       K('sizehint').textContent = SIZES[st.size].land ? '橫式：每一頁放左右兩個雜誌頁，翻開就像一本攤開的雜誌。' : SIZES[st.size].tt ? '直式寫真本：每頁一個雜誌頁，至少 40 頁。' : '文庫本：口袋大小，一般印刷廠都能印。';
     }
     K('pad').onclick = function () { st.pad = !st.pad; K('pad').classList.toggle('on', st.pad); };
+    K('dedupe').onclick = function () { st.dedupe = !st.dedupe; K('dedupe').classList.toggle('on', st.dedupe); A.lsSet('acj-book-dedupe', st.dedupe ? '1' : '0'); };
     drawWho(); drawSize(); slot('cover', '封面'); slot('inside', '第一頁'); slot('back', '封底');
     Promise.all([assetGet('cover'), assetGet('inside'), assetGet('back')]).then(function (v) {
       if (v[0]) { st.coverBlob = v[0]; slot('cover', '封面'); } if (v[1]) { st.insideBlob = v[1]; slot('inside', '第一頁'); } if (v[2]) { st.backBlob = v[2]; slot('back', '封底'); }
     });
     K('go').onclick = function () {
       if (!st.authors.length) { A.toast('至少選一位記錄者'); return; }
-      var o = { title: K('title').value.trim() || DEF_TITLE, sub: K('sub').value.trim(), authors: names.filter(function (n) { return st.authors.indexOf(n) >= 0; }), allNames: names, coverBlob: st.coverBlob || null, insideBlob: st.insideBlob || null, backBlob: st.backBlob || null, size: st.size, pad: st.pad };
+      var o = { title: K('title').value.trim() || DEF_TITLE, sub: K('sub').value.trim(), authors: names.filter(function (n) { return st.authors.indexOf(n) >= 0; }), allNames: names, coverBlob: st.coverBlob || null, insideBlob: st.insideBlob || null, backBlob: st.backBlob || null, size: st.size, pad: st.pad, dedupe: st.dedupe };
       o.slogan = K('slogan').value.trim() || DEF_SLOGAN; A.lsSet('acj-book-title', o.title); A.lsSet(LS_SUB, o.sub); A.lsSet(LS_SLOGAN, o.slogan); A.lsSet(LS_SIZE, o.size);
       sheet.close(); setTimeout(function () { openViewer(o); }, 220);
     };
@@ -1687,10 +1705,12 @@
     Q('guide').onchange = function () { v.classList.toggle('guides', Q('guide').checked); };
     var allText = o.title + o.sub + (o.slogan || '') + o.authors.join('') + A.items().map(function (r) { return (r.text || '') + (r.note || '') + (r.place || ''); }).join('') + DAYS.map(function (d) { return d.short + d.label; }).join('');
     var sel = A.items().filter(function (r) { return A.isPhoto(r) && o.authors.indexOf(A.who(r)) >= 0; });
-    var detect = A.detectPeople ? A.detectPeople(sel, function (i, n) { if (alive) Q('prog').textContent = '辨識合照與人物照片… ' + i + ' / ' + n; }).catch(function () { if (alive) Q('prog').textContent = '無法辨識人物（可能沒有網路），照片會以一般大小排版'; }) : Promise.resolve();
-    detect.then(function () { return ensureFonts(allText); }).then(function () { return build(o); }).then(function (b) {
+    var detect = A.detectPeople ? A.detectPeople(sel, function (i, n) { if (alive) Q('prog').textContent = '找出有主角的照片和同景重複… ' + i + ' / ' + n + (n > 100 ? '（第一次比較久，下次只看新照片）' : ''); }).catch(function () { if (alive) Q('prog').textContent = '無法辨識人物（可能沒有網路），照片會以一般大小排版'; }) : Promise.resolve();
+    detect.then(function () { o.skip = o.dedupe && A.sceneDups ? A.sceneDups(sel) : {}; return ensureFonts(allText); }).then(function () { return build(o); }).then(function (b) {
       bk = b; if (!alive) return;
       Q('sum').innerHTML = '<b>' + A.esc(size.label) + '</b>・封面＋內頁 ' + bk.interior + ' 頁・300 dpi・四邊含 3 mm 出血';
+      var sk = Object.keys(o.skip || {}).length;
+      if (sk) { var sb = document.createElement('button'); sb.type = 'button'; sb.className = 'jr-btn'; sb.style.cssText = 'margin-top:8px'; sb.textContent = '同景重複，沒放進書的風景照 ' + sk + ' 張（點我查看）'; Q('sum').appendChild(document.createElement('br')); Q('sum').appendChild(sb); sb.onclick = openSkipped; }
       // 預覽：封面單獨一張，其後依實體頁攤開（直式兩頁一組）
       var grid = Q('grid'), i = 0, row = null;
       (function next() {
@@ -1719,6 +1739,19 @@
         });
       })();
     }).catch(function () { if (alive) Q('prog').textContent = '排版失敗，請再試一次'; });
+
+    // 沒放進書的同景風景照：點一下可以放回書裡
+    function openSkipped() {
+      var byId = {}, back = {}; sel.forEach(function (r) { byId[r.id] = r; });
+      var ids = Object.keys(o.skip).filter(function (id) { return byId[id]; });
+      var sh = A.openSheet('沒放進書的風景照', '<div class="jr-hint">這些照片和書裡的另一張是同一個景。點一下打勾，就會放回書裡；相簿裡的照片都還在。</div><div class="bk-skip"></div><div class="jr-actions"><button class="jr-btn gold" type="button" data-k="redo" disabled>放回書裡並重新排版</button></div>');
+      var box = sh.querySelector('.bk-skip'), go = sh.querySelector('[data-k="redo"]');
+      ids.forEach(function (id) {
+        var b = document.createElement('button'), im = document.createElement('img'); b.type = 'button'; im.src = A.thumbURL(byId[id]); im.alt = ''; im.loading = 'lazy'; b.appendChild(im); box.appendChild(b);
+        b.onclick = function () { if (back[id]) delete back[id]; else back[id] = 1; b.classList.toggle('on', !!back[id]); go.disabled = !Object.keys(back).length; };
+      });
+      go.onclick = function () { Object.keys(back).forEach(function (id) { A.keepInBook(id, true); }); sh.close(); Q('x').onclick(); setTimeout(function () { openViewer(o); }, 300); };
+    }
 
     function hiRes(onPage) {   // 逐頁以 300 dpi 原圖輸出；每頁轉成 Blob，不把整本堆在記憶體
       var pm = 300 / 25.4, k = 0;
