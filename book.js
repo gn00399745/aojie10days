@@ -265,10 +265,34 @@
   function dmy(d, sep) { var s = window.JournalAPI.dayDate(d).split('/'); if (s.length < 2) return ''; sep = sep == null ? '  ' : sep; return s[1] + sep + ROMAN[+s[0]] + sep + tripYear(); }
   function fitSize(str, fam, wt, max, w) { var tw = textW(str, max, fam, wt); return tw > w ? max * w / tw : max; }
   // 地標插畫（images/book/*.webp，透明底）
-  var ARTP = {}, ARTI = {};
-  function loadArt(key) {
-    if (!ARTP[key]) ARTP[key] = new Promise(function (res) { var im = new Image(); im.onload = function () { ARTI[key] = im; res(im); }; im.onerror = function () { delete ARTP[key]; res(null); }; im.src = 'images/book/' + key + '.webp'; });
-    return ARTP[key];
+  // 小圖（images/book/s/）會先存進手機；載入失敗會重試，再不行改用另一種尺寸，並記下缺了哪張，絕不默默留白
+  var ARTP = {}, ARTI = {}, artMiss = {};
+  function artTry(url, n) {
+    var ctl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, 20000);
+    return fetch(url + (n ? '?r=' + n + '-' + Date.now() : ''), ctl ? { signal: ctl.signal } : {}).then(function (r) { if (!r.ok) throw new Error('http'); return r.blob(); }).then(function (b) {
+      return new Promise(function (res, rej) {
+        var u = URL.createObjectURL(b), im = new Image();
+        im.onload = function () {
+          try {   // 確認真的畫得出來（記憶體不足時會載入成功卻是空的）
+            var cv = document.createElement('canvas'); cv.width = 24; cv.height = 16; var x = cv.getContext('2d'); x.drawImage(im, 0, 0, 24, 16);
+            var d = x.getImageData(0, 0, 24, 16).data, a = 0; for (var i = 3; i < d.length; i += 4) a += d[i];
+            if (a > 2000) return res(im);
+          } catch (e) {}
+          URL.revokeObjectURL(u); rej(new Error('blank'));
+        };
+        im.onerror = function () { URL.revokeObjectURL(u); rej(new Error('decode')); };
+        im.src = u;
+      });
+    }).then(function (im) { clearTimeout(t); return im; }, function (e) {
+      clearTimeout(t);
+      if (n >= 2) throw e;
+      return new Promise(function (r) { setTimeout(r, 500 * (n + 1)); }).then(function () { return artTry(url, n + 1); });
+    });
+  }
+  function loadArt(key, hi) {
+    var big = 'images/book/' + key + '.webp', small = 'images/book/s/' + key + '.webp', id = key + (hi ? '@' : '');
+    if (!ARTP[id]) ARTP[id] = artTry(hi ? big : small, 0).catch(function () { return artTry(hi ? small : big, 0); }).then(function (im) { delete artMiss[key]; return im; }, function () { delete ARTP[id]; artMiss[key] = 1; return null; });
+    return ARTP[id].then(function (im) { if (im) ARTI[key] = im; else if (ARTI[key]) delete artMiss[key]; return im; });
   }
   function art(p, key, x, y, w, h, va) {
     var im = ARTI[key]; if (!im) return null;
@@ -868,7 +892,7 @@
     var A = window.JournalAPI, size = SIZES[o.size];
     var items = A.items().filter(function (r) { return o.authors.indexOf(A.who(r)) >= 0; });
     var photos = items.filter(A.isPhoto).sort(A.byTime);
-    var maxP = o.maxPages || (size.tt ? 80 : 0);
+    var maxP = o.maxPages || 0;   // 不限頁數：照片維持大張；要控制頁數時才傳 maxPages
     return preloadDims(photos.concat([o.coverBlob ? { id: '__cover', blob: o.coverBlob } : null, o.backBlob ? { id: '__back', blob: o.backBlob } : null, o.insideBlob ? { id: '__inside', blob: o.insideBlob } : null].filter(Boolean))).then(function () {
       // 頁數超過上限時，一級一級把風景、食物照縮小、一頁多放幾張（人物照維持大張）
       var bk = null;
@@ -1317,7 +1341,9 @@
     p.W = bk.PW; p.region(0, -p.b, bk.PW + p.b); p.rightPage = pg.n % 2 === 1; capNo = {};
     var recs = pageRecs(pg), artKeys = pg.t === 'cover' && !pg.photo ? ORDER : pg.t === 'open' ? [pg.city] : [];
     useTheme(pg.city || 'praha');
-    return Promise.all(artKeys.map(loadArt)).then(function () { return Promise.all(recs.map(function (r) { return loadImg(r, hi); })); }).then(function (imgs) {
+    return Promise.all(artKeys.map(function (k) { return loadArt(k, hi || pg.t === 'open'); })).then(function () {
+      if (hi && artKeys.some(function (k) { return !ARTI[k]; })) throw new Error('art');
+      return Promise.all(recs.map(function (r) { return loadImg(r, hi); })); }).then(function (imgs) {
       var map = {}; recs.forEach(function (r, i) { map[r.id] = imgs[i]; });
       if (pg.hero) map.hero = map[pg.hero.id];
       if (pg.t === 'cover') drawCover(p, bk, o, imgs[0], bk.PW);
@@ -1371,11 +1397,6 @@
   /* ---------- 操作介面：設定 → 預覽 → 匯出 PDF / JPG ---------- */
   var DEF_SLOGAN = '走過的每一座聖誕市集，都成了回家後最想念的燈光。';
   var LS_SUB = 'acj-book-sub', LS_SLOGAN = 'acj-book-slogan', LS_SIZE = 'acj-book-size2';
-  function loadScript(src, test) {
-    if (test()) return Promise.resolve();
-    return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = function () { test() ? res() : rej(new Error('load')); }; s.onerror = function () { rej(new Error('load')); }; document.head.appendChild(s); });
-  }
-  var JSPDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', JSZIP = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
 
   // 自己的紀錄平常不署名；做書前若還沒填過名字，先問一次
   function askName() {
@@ -1468,13 +1489,17 @@
     detect.then(function () { return ensureFonts(allText); }).then(function () { return build(o); }).then(function (b) {
       bk = b; if (!alive) return;
       Q('sum').innerHTML = '<b>' + A.esc(size.label) + '</b>・封面＋內頁 ' + bk.interior + ' 頁・300 dpi・四邊含 3 mm 出血';
-      if (size.tt && bk.interior > 80) { Q('warn').style.display = ''; Q('warn').textContent = '照片已經縮到最小，內頁還是超過 80 頁；可以少收錄一些照片，或分成兩本。'; }
-      else if (bk.dense) { Q('warn').style.display = ''; Q('warn').textContent = '照片比較多，為了控制在 80 頁以內，風景和食物照已縮小、一頁多放幾張；人物合照維持大張。'; }
       // 預覽：封面單獨一張，其後依實體頁攤開（直式兩頁一組）
       var grid = Q('grid'), i = 0, row = null;
       (function next() {
         if (!alive) return;
-        if (i >= bk.sheets.length) { Q('prog').textContent = '預覽完成。下載 PDF 時會以 300 dpi 原圖重新輸出。'; Q('pdf').disabled = false; Q('zip').disabled = false; return; }
+        if (i >= bk.sheets.length) {
+          var miss = Object.keys(artMiss);
+          if (miss.length) {
+            Q('warn').style.display = ''; Q('warn').innerHTML = '有 ' + miss.length + ' 張城市插畫沒有載到，封面或章首會缺圖。請確認網路後再試一次。<br><button class="jr-btn" type="button" style="margin-top:8px">重新載入插畫</button>';
+            Q('warn').querySelector('button').onclick = function () { artMiss = {}; Q('x').onclick(); setTimeout(function () { openViewer(o); }, 260); };
+          }
+          Q('prog').textContent = '預覽完成。下載 PDF 時會以 300 dpi 原圖重新輸出。'; Q('pdf').disabled = false; Q('zip').disabled = false; return; }
         var sh = bk.sheets[i];
         Q('prog').textContent = '排版中… ' + (i + 1) + ' / ' + bk.sheets.length;
         render(bk, sh, o, size.land ? 2.6 : 3.6, false).then(function (cv) {
@@ -1493,16 +1518,18 @@
       })();
     }).catch(function () { if (alive) Q('prog').textContent = '排版失敗，請再試一次'; });
 
-    function hiRes(onPage) {   // 逐頁以 300 dpi 原圖輸出
+    function hiRes(onPage) {   // 逐頁以 300 dpi 原圖輸出；每頁轉成 Blob，不把整本堆在記憶體
       var pm = 300 / 25.4, k = 0;
       return new Promise(function (res, rej) {
         (function step() {
           if (!alive) return rej(new Error('closed'));
           if (k >= bk.sheets.length) return res();
           render(bk, bk.sheets[k], o, pm, true).then(function (cv) {
+            var w = cv.width, h = cv.height;
             cv.toBlob(function (b) {
               cv.width = cv.height = 0;
-              b.arrayBuffer().then(function (ab) { onPage(k, new Uint8Array(ab)); k++; setTimeout(step, 0); });
+              if (!b) return rej(new Error('memory'));
+              Promise.resolve(onPage(k, b, w, h)).then(function () { k++; setTimeout(step, 0); }, rej);
             }, 'image/jpeg', 0.92);
           }).catch(rej);
         })();
@@ -1516,33 +1543,69 @@
         make(function (pct) { btn.textContent = '輸出中 ' + pct + '%'; }).then(function (file) {
           ready = file; btn.disabled = false; btn.textContent = '✅ 儲存' + label + '（' + A.mb(file.size) + '）';
           A.toast(label + '做好了，再按一次儲存');
-        }).catch(function (e) { btn.disabled = false; btn.textContent = '⬇ ' + label; if (alive) A.toast(e && e.message === 'load' ? '需要網路才能產生檔案，請連上網路再試' : '輸出失敗：照片太多時可分兩本，或用電腦操作'); });
+        }).catch(function (e) { btn.disabled = false; btn.textContent = '⬇ ' + label; if (alive) A.toast(e && e.message === 'art' ? '城市插畫沒有載到，請連上網路再試一次' : '輸出失敗，請關掉其他 App 再試，或用電腦操作'); });
       };
     }
     var stamp = function () { var d = new Date(); return (d.getMonth() + 1) + '' + d.getDate(); };
     twoStep(Q('pdf'), '印刷用 PDF', function (prog) {
-      return loadScript(JSPDF, function () { return window.jspdf && window.jspdf.jsPDF; }).then(function () {
-        var Wm = size.w + 2 * BLEED, Hm = size.h + 2 * BLEED, ori = Wm > Hm ? 'landscape' : 'portrait';
-        var doc = new window.jspdf.jsPDF({ orientation: ori, unit: 'mm', format: [Wm, Hm], compress: true });
-        doc.setProperties({ title: o.title, author: o.authors.join('、'), creator: '相約奧捷 旅遊書' });
-        return hiRes(function (k, bytes) {
-          if (k > 0) doc.addPage([Wm, Hm], ori);
-          doc.addImage(bytes, 'JPEG', 0, 0, Wm, Hm, undefined, 'NONE');
-          prog(Math.round((k + 1) / bk.sheets.length * 100));
-        }).then(function () { return new File([doc.output('blob')], A.safe(o.title) + '_' + A.safe(size.label.split(' ')[0]) + '_印刷用_' + stamp() + '.pdf', { type: 'application/pdf' }); });
-      });
+      var pdf = pdfWriter((size.w + 2 * BLEED) / 25.4 * 72, (size.h + 2 * BLEED) / 25.4 * 72, { Title: o.title, Author: o.authors.join('、'), Creator: '相約奧捷 旅遊書' });
+      return hiRes(function (k, b, w, h) { pdf.page(b, w, h); prog(Math.round((k + 1) / bk.sheets.length * 100)); })
+        .then(function () { return new File([pdf.end()], A.safe(o.title) + '_' + A.safe(size.label.split(' ')[0]) + '_印刷用_' + stamp() + '.pdf', { type: 'application/pdf' }); });
     });
     twoStep(Q('zip'), '每頁 JPG', function (prog) {
-      return loadScript(JSZIP, function () { return !!window.JSZip; }).then(function () {
-        var zip = new window.JSZip();
-        return hiRes(function (k, bytes) {
-          zip.file((k < 10 ? '00' : k < 100 ? '0' : '') + k + (k === 0 ? '_封面' : '') + '.jpg', bytes);
-          prog(Math.round((k + 1) / bk.sheets.length * 95));
-        }).then(function () { return zip.generateAsync({ type: 'blob', compression: 'STORE' }); })
-          .then(function (b) { return new File([b], A.safe(o.title) + '_每頁圖片_' + stamp() + '.zip', { type: 'application/zip' }); });
-      });
+      var zip = zipWriter();
+      return hiRes(function (k, b) {
+        return zip.file((k < 10 ? '00' : k < 100 ? '0' : '') + k + (k === 0 ? '_封面' : '') + '.jpg', b).then(function () { prog(Math.round((k + 1) / bk.sheets.length * 100)); });
+      }).then(function () { return new File([zip.end()], A.safe(o.title) + '_每頁圖片_' + stamp() + '.zip', { type: 'application/zip' }); });
     });
   }
 
-  window.BookMaker = { open: openSetup, _build: build, _render: render, _fonts: ensureFonts, _setColors: function (m) { colorOf = m; }, SIZES: SIZES };
+  /* ---------- 檔案輸出（不需外部程式庫；頁數再多也只存 Blob） ---------- */
+  function pdfWriter(W, H, info) {
+    var parts = [], pos = 0, off = [], n = 0, kids = [], w2 = W.toFixed(3), h2 = H.toFixed(3);
+    function put(x) { var b = typeof x === 'string' ? new TextEncoder().encode(x) : x; parts.push(b); pos += b.size != null ? b.size : b.length; }
+    function obj(id, body) { off[id] = pos; put(id + ' 0 obj\n' + body + '\nendobj\n'); }
+    function u16(s) { var h = 'FEFF'; for (var i = 0; i < s.length; i++) h += ('000' + s.charCodeAt(i).toString(16)).slice(-4); return '<' + h.toUpperCase() + '>'; }
+    put('%PDF-1.4\n%'); put(new Uint8Array([226, 227, 207, 211, 10])); n = 3;   // 1 目錄、2 頁面樹、3 文件資訊
+    return {
+      page: function (blob, w, h) {
+        var im = ++n, ct = ++n, pg = ++n, cmd = 'q ' + w2 + ' 0 0 ' + h2 + ' 0 0 cm /I Do Q';
+        off[im] = pos; put(im + ' 0 obj\n<</Type/XObject/Subtype/Image/Width ' + w + '/Height ' + h + '/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ' + blob.size + '>>\nstream\n'); put(blob); put('\nendstream\nendobj\n');
+        obj(ct, '<</Length ' + cmd.length + '>>\nstream\n' + cmd + '\nendstream');
+        obj(pg, '<</Type/Page/Parent 2 0 R/MediaBox[0 0 ' + w2 + ' ' + h2 + ']/Resources<</XObject<</I ' + im + ' 0 R>>>>/Contents ' + ct + ' 0 R>>');
+        kids.push(pg + ' 0 R');
+      },
+      end: function () {
+        obj(1, '<</Type/Catalog/Pages 2 0 R>>'); obj(2, '<</Type/Pages/Count ' + kids.length + '/Kids[' + kids.join(' ') + ']>>');
+        obj(3, '<<' + Object.keys(info).map(function (k) { return '/' + k + u16(info[k]); }).join('') + '>>');
+        var x = pos, t = 'xref\n0 ' + (n + 1) + '\n0000000000 65535 f \n';
+        for (var i = 1; i <= n; i++) t += ('000000000' + off[i]).slice(-10) + ' 00000 n \n';
+        put(t + 'trailer\n<</Size ' + (n + 1) + '/Root 1 0 R/Info 3 0 R>>\nstartxref\n' + x + '\n%%EOF\n');
+        return new Blob(parts, { type: 'application/pdf' });
+      }
+    };
+  }
+  var crcT = null;
+  function crc32(u) {
+    if (!crcT) { crcT = new Uint32Array(256); for (var i = 0; i < 256; i++) { var c = i; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crcT[i] = c >>> 0; } }
+    var r = 0xFFFFFFFF; for (var j = 0; j < u.length; j++) r = crcT[(r ^ u[j]) & 255] ^ (r >>> 8); return (r ^ 0xFFFFFFFF) >>> 0;
+  }
+  function zipWriter() {
+    var parts = [], cd = [], pos = 0, cdLen = 0, d = new Date();
+    var tm = d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1, dt = (d.getFullYear() - 1980) << 9 | (d.getMonth() + 1) << 5 | d.getDate();
+    function rec(f) { var b = new DataView(new ArrayBuffer(f.reduce(function (a, x) { return a + x[0]; }, 0))), p = 0; f.forEach(function (x) { if (x[0] === 2) b.setUint16(p, x[1], true); else b.setUint32(p, x[1], true); p += x[0]; }); return new Uint8Array(b.buffer); }
+    return {
+      file: function (name, blob) {
+        return blob.arrayBuffer().then(function (ab) {
+          var nm = new TextEncoder().encode(name), sz = blob.size, common = [[2, 20], [2, 0x800], [2, 0], [2, tm], [2, dt], [4, crc32(new Uint8Array(ab))], [4, sz], [4, sz], [2, nm.length], [2, 0]];
+          var c = rec([[4, 0x02014B50], [2, 20]].concat(common, [[2, 0], [2, 0], [2, 0], [4, 0], [4, pos]]));
+          parts.push(rec([[4, 0x04034B50]].concat(common)), nm, blob); pos += 30 + nm.length + sz;
+          cd.push(c, nm); cdLen += c.length + nm.length;
+        });
+      },
+      end: function () { var c = cd.length / 2; return new Blob(parts.concat(cd, [rec([[4, 0x06054B50], [2, 0], [2, 0], [2, c], [2, c], [4, cdLen], [4, pos], [2, 0]])]), { type: 'application/zip' }); }
+    };
+  }
+
+  window.BookMaker = { open: openSetup, _build: build, _render: render, _fonts: ensureFonts, _setColors: function (m) { colorOf = m; }, _pdf: pdfWriter, _zip: zipWriter, SIZES: SIZES };
 })();

@@ -1,6 +1,6 @@
 // 相約奧捷 — 簡易 Service Worker
 // 目的：讓瀏覽器判定這是一個「可安裝」的網頁應用（PWA），並提供基本離線快取
-const CACHE_NAME = 'acx-cache-v18';
+const CACHE_NAME = 'acx-cache-v19';
 const APP_SHELL = [
   './index.html',
   './manifest.json',
@@ -18,9 +18,15 @@ const APP_SHELL = [
   './apple-touch-icon.png'
 ];
 
+// 照片書封面的城市插畫（小圖）：先存起來，做書時不必臨時下載；少一張也不影響其他檔案
+const BOOK_ART = ['home', 'praha', 'karlovy', 'plzen', 'krumlov', 'alps', 'salzburg', 'hallstatt', 'wien'].map((k) => './images/book/s/' + k + '.webp');
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).catch(()=>{})
+    caches.open(CACHE_NAME).then((cache) => Promise.all([
+      cache.addAll(APP_SHELL).catch(()=>{}),
+      ...BOOK_ART.map((u) => cache.add(u).catch(()=>{}))
+    ]))
   );
   self.skipWaiting();
 });
